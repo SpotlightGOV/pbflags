@@ -47,6 +47,27 @@ bd close <id>         # Complete work
 - If push fails, resolve and retry until it succeeds
 <!-- END BEADS INTEGRATION -->
 
+### Beads setup and sync
+
+Issue data is not in this repository: `.beads/` is ignored. It lives in a
+standalone embedded beads database (prefix `pb`) that syncs through a separate
+private repository, `SpotlightGOV/pbflags-beads`.
+
+- In a fresh clone, connect to the existing data instead of starting an empty
+  database:
+
+  ```bash
+  bd init --prefix pb --stealth \
+    --remote git+https://github.com/SpotlightGOV/pbflags-beads.git
+  ```
+
+  Do not run a bare `bd init`.
+- Run `bd sync` at the start of a session and after claiming or closing
+  issues. If it exits 2 (a conflict it will not settle), stop and ask instead
+  of forcing it.
+- Do not run `bd migrate` or upgrade `bd` on your own. Migrations are one-way
+  and every machine has to move together.
+
 ## Documentation
 
 `docs/` contains as-built documentation and release notes. `research/` contains design research and explorations.
