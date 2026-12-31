@@ -50,18 +50,23 @@ bd close <id>         # Complete work
 ### Beads setup and sync
 
 Issue data is not in this repository: `.beads/` is ignored. It lives in a
-standalone embedded beads database (prefix `pb`) that syncs through a separate
-private repository, `SpotlightGOV/pbflags-beads`.
+standalone embedded beads database (prefix `pb`) that syncs through a private
+Google Cloud Storage folder, `gs://spotlightgov-internal-dolt-backup/pbflags-beads`.
+It needs a Google login with access to that bucket
+(`gcloud auth application-default login`).
 
 - In a fresh clone, connect to the existing data instead of starting an empty
   database:
 
   ```bash
   bd init --prefix pb --stealth \
-    --remote git+https://github.com/SpotlightGOV/pbflags-beads.git
+    --remote gs://spotlightgov-internal-dolt-backup/pbflags-beads
   ```
 
   Do not run a bare `bd init`.
+- A copy made before 2027 may still sync through GitHub. If `bd dolt remote list`
+  does not show the bucket, run `bd dolt remote remove origin` and
+  `bd dolt remote add origin gs://spotlightgov-internal-dolt-backup/pbflags-beads`.
 - Run `bd sync` at the start of a session and after claiming or closing
   issues. If it exits 2 (a conflict it will not settle), stop and ask instead
   of forcing it.
