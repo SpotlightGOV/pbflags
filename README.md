@@ -10,6 +10,8 @@ pbflags lets you define feature flag schemas as protobuf messages, define flag b
 
 ## For AI agents
 
+**Tasks:** work on pbflags itself is tracked in beads (`bd`), issue prefix `pb`; see [AGENTS.md](AGENTS.md).
+
 If you are an AI agent integrating pbflags into a consumer project, start with [docs/agent-setup.md](docs/agent-setup.md). It is the shortest end-to-end setup path and avoids maintainer-only details from the rest of the docs.
 
 ## Prerequisites
