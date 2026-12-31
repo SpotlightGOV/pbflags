@@ -55,6 +55,8 @@ Google Cloud Storage folder, `gs://spotlightgov-internal-dolt-backup/pbflags-bea
 It needs a Google login with access to that bucket
 (`gcloud auth application-default login`).
 
+- The version of `bd` to use is in `.beads-version`. On a Linux machine without
+  it, such as a Claude cloud session, run `scripts/install-beads.sh` first.
 - In a fresh clone, connect to the existing data instead of starting an empty
   database:
 
