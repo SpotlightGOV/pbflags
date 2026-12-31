@@ -64,6 +64,10 @@ It needs a Google login with access to that bucket
   ```
 
   Do not run a bare `bd init`.
+- A Claude cloud session has no Google login of its own: a proxy adds it, in
+  environments set up with the key. There, put
+  `STORAGE_EMULATOR_HOST=https://storage.googleapis.com` in front of every `bd`
+  command, `bd init` included. Do not `export` it: Terraform reads it too.
 - A copy made before 2027 may still sync through GitHub. If `bd dolt remote list`
   does not show the bucket, run `bd dolt remote remove origin` and
   `bd dolt remote add origin gs://spotlightgov-internal-dolt-backup/pbflags-beads`.
