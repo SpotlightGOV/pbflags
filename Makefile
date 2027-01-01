@@ -2,6 +2,11 @@
 
 .DEFAULT_GOAL := help
 
+# Dev tools live in their own module so their Go version and dependencies
+# don't reach people who import pbflags. Playwright is the exception: the e2e
+# tests import it, so it stays in the root go.mod.
+TOOL := go tool -modfile=tools/go.mod
+
 ## help: Show this help message.
 help:
 	@echo "Usage: make <target>"
@@ -89,23 +94,23 @@ bench-compare:
 		exit 1; \
 	fi
 	@echo "Comparing $(PREVIOUS) → $(LATEST)"
-	go tool benchstat $(PREVIOUS) $(LATEST)
+	$(TOOL) benchstat $(PREVIOUS) $(LATEST)
 
 # Auto-format Go, proto, and Java source files.
 fmt:
-	go tool goimports -w $(shell find . -name '*.go' -not -path './gen/*' -not -path './clients/*' -not -path './vendor/*')
+	$(TOOL) goimports -w $(shell find . -name '*.go' -not -path './gen/*' -not -path './clients/*' -not -path './vendor/*')
 	buf format -w
 	cd clients/java && ./gradlew spotlessApply
 
 # Run all linters.
 lint:
 	go vet ./...
-	go tool staticcheck ./...
+	$(TOOL) staticcheck ./...
 	buf lint
 
 # Install pre-commit hooks and required dev tools.
 setup:
-	go tool lefthook install
+	$(TOOL) lefthook install
 	@echo "Pre-commit hooks installed."
 	@echo ""
 	@echo "For E2E tests: go tool playwright install --with-deps"
