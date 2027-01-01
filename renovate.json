@@ -6,5 +6,9 @@
   "rangeStrategy": "update-lockfile",
   "postUpdateOptions": ["gomodTidyE"],
   "automerge": true,
-  "platformAutomerge": true
+  "platformAutomerge": true,
+  "minimumReleaseAge": "3 days",
+  "major": {
+    "dependencyDashboardApproval": true
+  }
 }
