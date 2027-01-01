@@ -28,7 +28,7 @@ repositories {
     mavenCentral()
 }
 
-val protocVersion = "4.35.1"
+val protocVersion = "4.37.1"
 val grpcVersion = "1.86.0"
 
 dependencies {
