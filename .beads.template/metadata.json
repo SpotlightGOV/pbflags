@@ -1,9 +1,0 @@
-{
-  "database": "dolt",
-  "backend": "dolt",
-  "dolt_mode": "server",
-  "dolt_database": "pb",
-  "project_id": "cfee72aa-f783-4b76-a6f6-ca7ad905eb4c",
-  "dolt_host": "127.0.0.1",
-  "dolt_user": "root"
-}
