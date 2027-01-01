@@ -52,6 +52,8 @@ HEADED=1 make test-e2e
 
 E2E tests are gated behind the `e2e` build tag so they don't run during `go test ./...`. On failure, Playwright traces are saved to `internal/e2e/testdata/traces/` — view them with `npx playwright show-trace <file>.zip`.
 
+CI runs them on every pull request in the `e2e` job, which isn't a required check. When it fails, download the `playwright-traces` artifact from the run to see what happened.
+
 ## Common commands
 
 ```bash
