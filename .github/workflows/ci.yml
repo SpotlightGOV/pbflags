@@ -40,7 +40,6 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
       - run: go test -p 1 ./...
 
-  # Not a required check yet: see how stable it is on GitHub's runners first.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 10
