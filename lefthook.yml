@@ -1,7 +1,12 @@
 # lefthook pre-commit hooks.
 #
-# Install:  go tool lefthook install
+# Install:  make setup
 # Skip:     git commit --no-verify (escape hatch)
+
+# How the installed git hook starts lefthook. Without this it looks for
+# `go tool lefthook`, which is not in the root go.mod, and a machine with no
+# other lefthook would skip every check.
+lefthook: go tool -modfile=tools/go.mod lefthook
 
 pre-commit:
   piped: true
@@ -17,7 +22,7 @@ pre-commit:
       priority: 1
       glob: "*.go"
       exclude: "^(gen|clients)/"
-      run: go tool goimports -w {staged_files}
+      run: go tool -modfile=tools/go.mod goimports -w {staged_files}
       stage_fixed: true
 
     buf-format:
@@ -42,7 +47,7 @@ pre-commit:
     staticcheck:
       priority: 2
       glob: "*.go"
-      run: go tool staticcheck ./...
+      run: go tool -modfile=tools/go.mod staticcheck ./...
 
     buf-lint:
       priority: 2
@@ -51,5 +56,5 @@ pre-commit:
 
     go-mod-tidy:
       priority: 2
-      glob: "{go.mod,go.sum,*.go}"
-      run: go mod tidy && git diff --exit-code go.mod go.sum
+      glob: "{go.mod,go.sum,tools/go.mod,tools/go.sum,*.go}"
+      run: go mod tidy && (cd tools && go mod tidy) && git diff --exit-code go.mod go.sum tools/go.mod tools/go.sum

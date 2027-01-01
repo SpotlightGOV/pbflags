@@ -95,7 +95,7 @@ Key references for contributors:
 
 Runtime services: `pbflags-admin`, `pbflags-evaluator`, `pbflags-sync`. Build tools: `protoc-gen-pbflags`. The unified CLI (`pb`) provides all developer commands: `pb sync`, `pb validate`, `pb format`, `pb lint`, `pb flag`, `pb launch`, `pb audit`, `pb auth`. See [docs/deployment.md](docs/deployment.md) for details.
 
-All Go dev tools (lefthook, staticcheck, goimports, Playwright CLI) are declared as `tool` dependencies in `go.mod` and invoked via `go tool <name>` — no separate install step needed.
+Go dev tools need no separate install step. lefthook, staticcheck, goimports and benchstat are `tool` dependencies in `tools/go.mod`, a separate module, so their Go version and dependencies don't reach people who import pbflags. Run them from the repo root with `go tool -modfile=tools/go.mod <name>`, and add new tools there. The Playwright CLI stays in the root `go.mod` because the e2e tests import the same module; run it with `go tool playwright`.
 
 ## Environment setup
 
@@ -105,10 +105,12 @@ After cloning, install the pre-commit hooks:
 make setup
 ```
 
+Run it again in clones set up before the tools moved to `tools/go.mod`: their installed hook can't find lefthook there and may skip the checks.
+
 This registers [lefthook](https://github.com/evilmartians/lefthook) git hooks that auto-format and lint on every commit. The hooks run:
 
 1. **Formatters** (auto-fix, re-staged): `goimports`, `buf format`, Spotless/google-java-format
-2. **Linters** (check-only): `go vet`, `staticcheck`, `buf lint`, `go mod tidy` drift check
+2. **Linters** (check-only): `go vet`, `staticcheck`, `buf lint`, `go mod tidy` drift check (root and `tools/`)
 
 You can also run these manually:
 
