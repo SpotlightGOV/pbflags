@@ -54,7 +54,7 @@ E2E tests are gated behind the `e2e` build tag so they don't run during `go test
 
 ### Required checks
 
-Pull requests into `main` can only merge once these CI jobs pass: `test`, `build`, `java`, `vet`, `lint` and `breaking`. They run on every pull request, docs-only ones included. CI doesn't compile or run the E2E browser tests, so run those yourself when a change could affect them.
+Pull requests into `main` can only merge once these CI jobs pass: `test`, `build`, `java`, `vet`, `lint` and `breaking`. They run on every pull request, docs-only ones included.
 
 The list is in the repository's `bots - main` ruleset. When you rename or remove one of these jobs in `.github/workflows/ci.yml`, update the ruleset too: a required check that never runs blocks every pull request.
 
