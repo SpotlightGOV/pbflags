@@ -52,6 +52,12 @@ HEADED=1 make test-e2e
 
 E2E tests are gated behind the `e2e` build tag so they don't run during `go test ./...`. On failure, Playwright traces are saved to `internal/e2e/testdata/traces/` — view them with `npx playwright show-trace <file>.zip`.
 
+### Required checks
+
+Pull requests into `main` can only merge once these CI jobs pass: `test`, `build`, `java`, `vet`, `lint` and `breaking`. They run on every pull request, docs-only ones included.
+
+The list is in the repository's `bots - main` ruleset. When you rename or remove one of these jobs in `.github/workflows/ci.yml`, update the ruleset too: a required check that never runs blocks every pull request.
+
 ## Common commands
 
 ```bash
