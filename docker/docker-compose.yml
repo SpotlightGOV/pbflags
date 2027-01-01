@@ -11,7 +11,7 @@
 #           bound to 5432/5433 on the host)
 services:
   db:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     ports:
       - "9202:5432"
     environment:
