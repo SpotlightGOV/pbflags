@@ -17,7 +17,7 @@
 #   RELEASE_TAG         — tag being released (default: latest tag)
 #   PREVIOUS_TAG        — previous tag to diff against (default: second-latest)
 #   OUTPUT_FILE         — path to write notes (default: release-notes.md)
-#   CLAUDE_MODEL        — model to use (default: claude-sonnet-4-20250514)
+#   CLAUDE_MODEL        — model to use (default: claude-opus-5-6)
 
 set -euo pipefail
 
@@ -25,7 +25,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 OUTPUT_FILE="${OUTPUT_FILE:-release-notes.md}"
-CLAUDE_MODEL="${CLAUDE_MODEL:-claude-sonnet-4-20250514}"
+CLAUDE_MODEL="${CLAUDE_MODEL:-claude-opus-5-6}"
 
 # ---------------------------------------------------------------------------
 # Resolve tags
@@ -146,6 +146,16 @@ fi
 # ---------------------------------------------------------------------------
 # Build the prompt
 # ---------------------------------------------------------------------------
+# The Go version pbflags requires at a given ref.
+go_version() {
+  git show "$1:go.mod" 2>/dev/null | awk '$1 == "go" { print $2; exit }' || true
+}
+GO_BEFORE=""
+if [ -n "$PREVIOUS_TAG" ]; then
+  GO_BEFORE="$(go_version "$PREVIOUS_TAG")"
+fi
+GO_AFTER="$(go_version "$RELEASE_REF")"
+
 PROMPT="You are writing release notes for pbflags version ${RELEASE_TAG}.
 
 pbflags is a feature-flag management system built on Protocol Buffers. It includes:
@@ -158,6 +168,10 @@ Below are the commits and PR descriptions between ${PREVIOUS_TAG:-'the beginning
 
 ## Commits
 ${COMMIT_LOG}
+
+## Required Go version (from go.mod)
+Before: ${GO_BEFORE:-unknown}
+After: ${GO_AFTER:-unknown}
 
 ## Pull Request Details
 ${PR_CONTEXT:-'(No PR details available)'}
@@ -174,7 +188,10 @@ Write concise, user-facing release notes in Markdown. Follow these rules:
 7. Do NOT include commit hashes or PR numbers in the output.
 8. Keep the total length under 60 lines.
 9. Start with a one-sentence summary of the release theme.
-10. Use a level-2 heading (##) for each section."
+10. Use a level-2 heading (##) for each section.
+11. Leave out changes that only affect people working on pbflags itself, such as CI, issue tracking, repository secrets, and contributor docs.
+12. Output only the release notes. They are published as is, so do not add comments to the maintainer.
+13. Dependency update PRs quote the dependency's own release notes. Those describe the dependency, not pbflags: never turn them into pbflags breaking changes, requirements, features, or migration steps."
 
 # ---------------------------------------------------------------------------
 # Resolve API key (env var > sops file)
@@ -190,54 +207,14 @@ fi
 # ---------------------------------------------------------------------------
 # Call Claude API
 # ---------------------------------------------------------------------------
-if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
-  echo "WARNING: ANTHROPIC_API_KEY not set and no sops secret found. Falling back to commit list." >&2
-  {
-    echo "# ${RELEASE_TAG}"
-    echo ""
-    echo "## Changes"
-    echo ""
-    echo "$COMMIT_LOG" | sed 's/^/- /'
-  } > "$OUTPUT_FILE"
-  exit 0
-fi
 
-# Escape the prompt for JSON
-ESCAPED_PROMPT="$(echo "$PROMPT" | jq -Rs .)"
-
-RESPONSE="$(curl -sf --max-time 60 \
-  -H "x-api-key: ${ANTHROPIC_API_KEY}" \
-  -H "anthropic-version: 2023-06-01" \
-  -H "content-type: application/json" \
-  -d "{
-    \"model\": \"${CLAUDE_MODEL}\",
-    \"max_tokens\": 2048,
-    \"messages\": [{\"role\": \"user\", \"content\": ${ESCAPED_PROMPT}}]
-  }" \
-  "https://api.anthropic.com/v1/messages" 2>/dev/null || true)"
-
-if [ -z "$RESPONSE" ]; then
-  echo "WARNING: Claude API call failed. Falling back to commit list." >&2
-  {
-    echo "# ${RELEASE_TAG}"
-    echo ""
-    echo "## Changes"
-    echo ""
-    echo "$COMMIT_LOG" | sed 's/^/- /'
-  } > "$OUTPUT_FILE"
-  exit 0
-fi
-
-# Extract the text content from the response
-NOTES="$(echo "$RESPONSE" | jq -r '.content[0].text // empty')"
-
-if [ -z "$NOTES" ]; then
-  # Check for error
-  ERROR="$(echo "$RESPONSE" | jq -r '.error.message // empty')"
-  if [ -n "$ERROR" ]; then
-    echo "WARNING: Claude API error: ${ERROR}. Falling back to commit list." >&2
-  else
-    echo "WARNING: Empty response from Claude API. Falling back to commit list." >&2
+# Write the plain commit list instead of Claude's notes, say why, and exit 0 so
+# a release is not blocked. In GitHub Actions the reason is also shown as an
+# annotation on the run.
+fall_back() {
+  echo "WARNING: $1 Falling back to commit list." >&2
+  if [ -n "${GITHUB_ACTIONS:-}" ] && [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+    echo "::warning title=Release notes not written by Claude::$1"
   fi
   {
     echo "# ${RELEASE_TAG}"
@@ -247,7 +224,47 @@ if [ -z "$NOTES" ]; then
     echo "$COMMIT_LOG" | sed 's/^/- /'
   } > "$OUTPUT_FILE"
   exit 0
+}
+
+if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+  fall_back "ANTHROPIC_API_KEY not set and no sops secret found."
 fi
+
+RESPONSE_FILE="$(mktemp)"
+trap 'rm -f "$RESPONSE_FILE"' EXIT
+
+# The body goes through stdin because Linux limits one argument to 128 KB, and
+# the key through a config file so it does not show in the process list.
+# max_tokens covers the model's thinking as well as the notes.
+HTTP_STATUS="$(printf '%s' "$PROMPT" \
+  | jq -Rs --arg model "$CLAUDE_MODEL" \
+    '{model: $model, max_tokens: 16000, messages: [{role: "user", content: .}]}' \
+  | curl -sS --max-time 180 --retry 2 \
+    -K <(printf 'header = "x-api-key: %s"\n' "$ANTHROPIC_API_KEY") \
+    -H "anthropic-version: 2023-06-01" \
+    -H "content-type: application/json" \
+    --data-binary @- \
+    -o "$RESPONSE_FILE" -w '%{http_code}' \
+    "https://api.anthropic.com/v1/messages")" \
+  || fall_back "Could not reach the Claude API."
+
+if [ "$HTTP_STATUS" != "200" ]; then
+  ERROR="$(jq -r '.error.message // empty' "$RESPONSE_FILE" 2>/dev/null || true)"
+  fall_back "Claude API returned HTTP ${HTTP_STATUS}: ${ERROR:-no error message}."
+fi
+
+# Anything but end_turn means the notes are cut short or were refused.
+STOP_REASON="$(jq -r '.stop_reason // empty' "$RESPONSE_FILE" 2>/dev/null || true)"
+if [ "$STOP_REASON" != "end_turn" ]; then
+  fall_back "Claude stopped early (${STOP_REASON:-unreadable response})."
+fi
+
+# The response can start with thinking blocks, so pick the text by type.
+NOTES="$(jq -r '[.content[] | select(.type == "text") | .text] | join("")' "$RESPONSE_FILE")"
+if [ -z "$NOTES" ]; then
+  fall_back "Claude returned no text."
+fi
+echo "Notes written by $(jq -r '"\(.model) (\(.usage.input_tokens) tokens in, \(.usage.output_tokens) out)"' "$RESPONSE_FILE")"
 
 echo "$NOTES" > "$OUTPUT_FILE"
 echo "Release notes written to ${OUTPUT_FILE}"
