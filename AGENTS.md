@@ -51,7 +51,7 @@ bd close <id>         # Complete work
 
 Issue data is not in this repository: `.beads/` is ignored. It lives in a
 standalone embedded beads database (prefix `pb`) that syncs through a private
-Google Cloud Storage folder, `gs://spotlightgov-internal-dolt-backup/pbflags-beads`.
+Google Cloud Storage folder, `gs://turnbull-internal-dolt/pbflags`.
 It needs a Google login with access to that bucket
 (`gcloud auth application-default login`).
 
@@ -62,7 +62,7 @@ It needs a Google login with access to that bucket
 
   ```bash
   bd init --prefix pb --stealth \
-    --remote gs://spotlightgov-internal-dolt-backup/pbflags-beads
+    --remote gs://turnbull-internal-dolt/pbflags
   ```
 
   Do not run a bare `bd init`.
@@ -70,9 +70,10 @@ It needs a Google login with access to that bucket
   environments set up with the key. There, put
   `STORAGE_EMULATOR_HOST=https://storage.googleapis.com` in front of every `bd`
   command, `bd init` included. Do not `export` it: Terraform reads it too.
-- A copy made before 2027 may still sync through GitHub. If `bd dolt remote list`
+- A copy made before January 2, 2027 may still sync through GitHub or the old
+  `spotlightgov-internal-dolt-backup` bucket. If `bd dolt remote list`
   does not show the bucket, run `bd dolt remote remove origin` and
-  `bd dolt remote add origin gs://spotlightgov-internal-dolt-backup/pbflags-beads`.
+  `bd dolt remote add origin gs://turnbull-internal-dolt/pbflags`.
 - Run `bd sync` at the start of a session and after claiming or closing
   issues. If it exits 2 (a conflict it will not settle), stop and ask instead
   of forcing it.
