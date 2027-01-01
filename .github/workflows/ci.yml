@@ -63,6 +63,8 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew build
+        env:
+          RELEASE_VERSION: v0.0.0 # the checkout has no tags to read it from
 
   release-notes:
     if: github.event_name == 'push'
