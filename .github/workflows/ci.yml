@@ -6,10 +6,9 @@ on:
     paths-ignore:
       - "docs/**"
       - "**.md"
+  # No paths filter: the main ruleset can require these jobs, and a required
+  # check that never runs blocks the pull request for good.
   pull_request:
-    paths-ignore:
-      - "docs/**"
-      - "**.md"
 
 permissions:
   contents: read
