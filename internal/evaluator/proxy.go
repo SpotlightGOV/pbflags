@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"math/rand/v2"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -32,6 +33,11 @@ type Proxy struct {
 
 	results *ristretto.Cache[string, *proxyResult]
 	refresh singleflight.Group
+
+	// Background refreshes write to results, so Close has to stop them first.
+	refreshCtx  context.Context
+	stopRefresh context.CancelFunc
+	refreshes   sync.WaitGroup
 }
 
 // ProxyConfig sets how long a Proxy trusts a cached result.
@@ -63,19 +69,24 @@ func NewProxy(client *FlagServerClient, cache *CacheStore, logger *slog.Logger, 
 	if err != nil {
 		return nil, err
 	}
+	refreshCtx, stopRefresh := context.WithCancel(context.Background())
 	return &Proxy{
-		client:  client,
-		kills:   cache,
-		tracker: client.tracker,
-		logger:  logger,
-		metrics: client.metrics,
-		cfg:     cfg,
-		results: results,
+		client:      client,
+		kills:       cache,
+		tracker:     client.tracker,
+		logger:      logger,
+		metrics:     client.metrics,
+		cfg:         cfg,
+		results:     results,
+		refreshCtx:  refreshCtx,
+		stopRefresh: stopRefresh,
 	}, nil
 }
 
-// Close releases cache resources.
+// Close stops background refreshes and releases cache resources.
 func (p *Proxy) Close() {
+	p.stopRefresh()
+	p.refreshes.Wait()
 	p.results.Close()
 }
 
@@ -130,14 +141,16 @@ func (p *Proxy) Evaluate(ctx context.Context, flagIDs []string, evalCtx *anypb.A
 // outage doesn't add the fetch timeout to every request.
 func (p *Proxy) fetchMissing(ctx context.Context, flagIDs []string, evalCtx *anypb.Any, allStale bool) (map[string]*pbflagsv1.EvaluateResponse, error) {
 	if allStale && p.tracker.Status() == pbflagsv1.EvaluatorStatus_EVALUATOR_STATUS_DEGRADED {
-		go p.refresh.Do("", func() (any, error) { //nolint:errcheck // counted in metrics
-			_, err := p.fetch(context.Background(), flagIDs, evalCtx)
-			if err != nil {
-				p.metrics.bgRefreshErr.Inc()
-			} else {
-				p.metrics.bgRefreshOK.Inc()
-			}
-			return nil, err
+		p.refreshes.Go(func() {
+			_, _, _ = p.refresh.Do("", func() (any, error) {
+				_, err := p.fetch(p.refreshCtx, flagIDs, evalCtx)
+				if err != nil {
+					p.metrics.bgRefreshErr.Inc()
+				} else {
+					p.metrics.bgRefreshOK.Inc()
+				}
+				return nil, err
+			})
 		})
 		return nil, nil
 	}

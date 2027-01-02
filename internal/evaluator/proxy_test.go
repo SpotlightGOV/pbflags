@@ -24,12 +24,17 @@ type fakeUpstream struct {
 	source pbflagsv1.EvaluationSource
 	err    error
 	block  bool // wait for the deadline instead of answering
+
+	onReturn func() // called when a call ends, if set
 }
 
 func (u *fakeUpstream) BulkEvaluate(ctx context.Context, req *pbflagsv1.BulkEvaluateRequest) (*pbflagsv1.BulkEvaluateResponse, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.asked = append(u.asked, req.GetFlagIds())
+	if u.onReturn != nil {
+		defer u.onReturn()
+	}
 	if u.block {
 		<-ctx.Done()
 		return nil, connect.NewError(connect.CodeDeadlineExceeded, "too slow")
@@ -144,6 +149,26 @@ func TestProxy_DegradedServesStaleWithoutWaiting(t *testing.T) {
 	require.Eventually(t, func() bool {
 		return proxyEval(t, p, "", "f/1")[0].GetSource() == pbflagsv1.EvaluationSource_EVALUATION_SOURCE_CONDITION
 	}, 5*time.Second, 10*time.Millisecond, "proxy did not recover")
+}
+
+// A refresh that finishes after the cache is closed would panic.
+func TestProxy_CloseStopsBackgroundRefresh(t *testing.T) {
+	p, up := newTestProxy(t, ProxyConfig{TTL: 0})
+	p.client.timeout = time.Minute
+	proxyEval(t, p, "", "f/1")
+	for range 3 {
+		p.tracker.RecordFailure()
+	}
+	returned := make(chan struct{})
+	up.set(func() { up.block, up.onReturn = true, func() { close(returned) } })
+	proxyEval(t, p, "", "f/1")
+
+	p.Close()
+	select {
+	case <-returned:
+	default:
+		t.Fatal("Close returned while a refresh was still running")
+	}
 }
 
 // Bad requests are the caller's fault: pass them on, and don't count them
