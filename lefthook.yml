@@ -8,6 +8,11 @@
 # other lefthook would skip every check.
 lefthook: go tool -modfile=tools/go.mod lefthook
 
+# Don't try to update the installed hooks on every commit. Beads sets
+# core.hooksPath, so lefthook can't, and prints a long notice each time.
+# Run `make setup` after adding a new type of hook.
+no_auto_install: true
+
 pre-commit:
   piped: true
   commands:
