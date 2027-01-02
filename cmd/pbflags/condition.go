@@ -9,8 +9,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"connectrpc.com/connect"
-
 	pbflagsv1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
 	"github.com/SpotlightGOV/pbflags/internal/adminclient"
 )
@@ -87,11 +85,11 @@ func runConditionOverride(args []string) {
 
 	// Fetch the flag to learn its type so we can parse the input value
 	// correctly, and to check config-managed / lock-status nudges.
-	flagResp, err := client.GetFlag(ctx, connect.NewRequest(&pbflagsv1.GetFlagRequest{FlagId: flagID}))
+	flagResp, err := client.GetFlag(ctx, &pbflagsv1.GetFlagRequest{FlagId: flagID})
 	if err != nil {
 		fatal(fmt.Errorf("get flag: %w", err))
 	}
-	fd := flagResp.Msg.GetFlag()
+	fd := flagResp.GetFlag()
 	if fd == nil {
 		fmt.Fprintf(os.Stderr, "flag %q not found\n", flagID)
 		os.Exit(1)
@@ -109,7 +107,7 @@ func runConditionOverride(args []string) {
 		Reason:         *reason,
 		Source:         pbflagsv1.OverrideSource_OVERRIDE_SOURCE_CLI,
 	}
-	resp, err := client.SetConditionOverride(ctx, connect.NewRequest(req))
+	resp, err := client.SetConditionOverride(ctx, req)
 	if err != nil {
 		fatal(fmt.Errorf("set condition override: %w", err))
 	}
@@ -119,8 +117,8 @@ func runConditionOverride(args []string) {
 	// short-lived override without locking the pipeline. Skip in --json
 	// mode so machine consumers get clean output on stdout/stderr.
 	if !*jsonOut && fd.GetConfigManaged() {
-		lockResp, lockErr := client.GetSyncLock(ctx, connect.NewRequest(&pbflagsv1.GetSyncLockRequest{}))
-		held := lockErr == nil && lockResp.Msg.GetHeld()
+		lockResp, lockErr := client.GetSyncLock(ctx, &pbflagsv1.GetSyncLockRequest{})
+		held := lockErr == nil && lockResp.GetHeld()
 		if !held {
 			fmt.Fprintln(os.Stderr, "")
 			fmt.Fprintln(os.Stderr, "⚠ This flag is managed by config-as-code. The next sync will clear this override.")
@@ -131,7 +129,7 @@ func runConditionOverride(args []string) {
 	}
 
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 
@@ -143,13 +141,13 @@ func runConditionOverride(args []string) {
 	// OriginalValue is the chain/static value being shadowed; always
 	// populated by the server. PreviousOverrideValue is only set when
 	// this Set replaced an existing override row at the same position.
-	if orig := resp.Msg.GetOriginalValue(); orig != nil {
+	if orig := resp.GetOriginalValue(); orig != nil {
 		fmt.Printf("  was (chain): %s\n", shortValue(orig))
 	}
-	if prev := resp.Msg.GetPreviousOverrideValue(); prev != nil {
+	if prev := resp.GetPreviousOverrideValue(); prev != nil {
 		fmt.Printf("  replaces override: %s\n", shortValue(prev))
 	}
-	if w := resp.Msg.GetWarning(); w != "" {
+	if w := resp.GetWarning(); w != "" {
 		fmt.Printf("  warning: %s\n", w)
 	}
 }
@@ -180,18 +178,18 @@ func runConditionClear(args []string) {
 	ctx := context.Background()
 
 	if len(pos) == 1 {
-		resp, err := client.ClearAllConditionOverrides(ctx, connect.NewRequest(&pbflagsv1.ClearAllConditionOverridesRequest{
+		resp, err := client.ClearAllConditionOverrides(ctx, &pbflagsv1.ClearAllConditionOverridesRequest{
 			FlagId: flagID,
 			Reason: *reason,
-		}))
+		})
 		if err != nil {
 			fatal(fmt.Errorf("clear all: %w", err))
 		}
 		if *jsonOut {
-			printJSON(resp.Msg)
+			printJSON(resp)
 			return
 		}
-		fmt.Printf("Cleared %d override(s) on %s\n", resp.Msg.GetClearedCount(), flagID)
+		fmt.Printf("Cleared %d override(s) on %s\n", resp.GetClearedCount(), flagID)
 		return
 	}
 
@@ -202,16 +200,16 @@ func runConditionClear(args []string) {
 	}
 	i32 := int32(idx)
 
-	resp, err := client.ClearConditionOverride(ctx, connect.NewRequest(&pbflagsv1.ClearConditionOverrideRequest{
+	resp, err := client.ClearConditionOverride(ctx, &pbflagsv1.ClearConditionOverrideRequest{
 		FlagId:         flagID,
 		ConditionIndex: &i32,
 		Reason:         *reason,
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("clear override: %w", err))
 	}
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 	fmt.Printf("Cleared override on %s condition[%d]\n", flagID, idx)
@@ -237,11 +235,11 @@ func runConditionList(args []string) {
 	}
 	ctx := context.Background()
 
-	resp, err := client.GetFlag(ctx, connect.NewRequest(&pbflagsv1.GetFlagRequest{FlagId: flagID}))
+	resp, err := client.GetFlag(ctx, &pbflagsv1.GetFlagRequest{FlagId: flagID})
 	if err != nil {
 		fatal(fmt.Errorf("get flag: %w", err))
 	}
-	fd := resp.Msg.GetFlag()
+	fd := resp.GetFlag()
 	if fd == nil {
 		fmt.Fprintf(os.Stderr, "flag %q not found\n", flagID)
 		os.Exit(1)

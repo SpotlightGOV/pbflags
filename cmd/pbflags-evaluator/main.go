@@ -36,7 +36,8 @@ import (
 	"syscall"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"connectrpc.com/otelconnect"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
@@ -182,12 +183,11 @@ func run(cfg evaluator.Config, logger *slog.Logger) error {
 		evalOpts = append(evalOpts, evaluator.WithConditionEvaluator(condEval))
 	} else {
 		// Upstream proxy: forward all RPCs to upstream evaluator.
-		otelInt, err := otelconnect.NewInterceptor()
+		otelInt, err := otelconnect.NewClientInterceptor()
 		if err != nil {
 			return fmt.Errorf("create otel interceptor: %w", err)
 		}
-		client := evaluator.NewFlagServerClient(cfg.Upstream, tracker, cfg.Cache.FetchTimeout, metrics,
-			connect.WithInterceptors(otelInt))
+		client := evaluator.NewFlagServerClient(cfg.Upstream, tracker, cfg.Cache.FetchTimeout, metrics, otelInt)
 		fetcher = client
 		killFetcher = client
 		state = client.StateServer()
@@ -222,15 +222,15 @@ func run(cfg evaluator.Config, logger *slog.Logger) error {
 
 	svc := evaluator.NewService(eval, tracker, cache, state)
 
-	serverOtelInt, err := otelconnect.NewInterceptor()
+	serverOtelInt, err := otelconnect.NewServerInterceptor()
 	if err != nil {
 		return fmt.Errorf("create server otel interceptor: %w", err)
 	}
 
 	mux := http.NewServeMux()
-	evalPath, evalHandler := pbflagsv1connect.NewFlagEvaluatorServiceHandler(svc,
-		connect.WithInterceptors(serverOtelInt))
-	mux.Handle(evalPath, evalHandler)
+	evalRPC := connect.NewServer(serverOtelInt)
+	pbflagsv1connect.RegisterFlagEvaluatorServiceHandler(evalRPC, svc)
+	connecthttp.Mount(mux, evalRPC)
 	mux.Handle("/metrics", promhttp.Handler())
 
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {

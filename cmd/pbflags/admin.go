@@ -11,7 +11,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
@@ -65,17 +64,17 @@ func runFlagList(args []string) {
 		fatal(err)
 	}
 
-	resp, err := client.ListFeatures(context.Background(), connect.NewRequest(&pbflagsv1.ListFeaturesRequest{}))
+	resp, err := client.ListFeatures(context.Background(), &pbflagsv1.ListFeaturesRequest{})
 	if err != nil {
 		fatal(fmt.Errorf("list features: %w", err))
 	}
 
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 
-	features := resp.Msg.GetFeatures()
+	features := resp.GetFeatures()
 	if len(features) == 0 {
 		fmt.Println("No features found.")
 		return
@@ -115,17 +114,17 @@ func runFlagGet(args []string) {
 		fatal(err)
 	}
 
-	resp, err := client.GetFlag(context.Background(), connect.NewRequest(&pbflagsv1.GetFlagRequest{FlagId: flagID}))
+	resp, err := client.GetFlag(context.Background(), &pbflagsv1.GetFlagRequest{FlagId: flagID})
 	if err != nil {
 		fatal(fmt.Errorf("get flag: %w", err))
 	}
 
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 
-	f := resp.Msg.GetFlag()
+	f := resp.GetFlag()
 	if f == nil {
 		fmt.Fprintf(os.Stderr, "flag %q not found\n", flagID)
 		os.Exit(1)
@@ -181,16 +180,16 @@ func doStateChange(args []string, state pbflagsv1.State, verb string) {
 		fatal(err)
 	}
 
-	resp, err := client.UpdateFlagState(context.Background(), connect.NewRequest(&pbflagsv1.UpdateFlagStateRequest{
+	resp, err := client.UpdateFlagState(context.Background(), &pbflagsv1.UpdateFlagStateRequest{
 		FlagId: flagID,
 		State:  state,
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("%s flag: %w", cmdName, err))
 	}
 
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 	fmt.Printf("%s %s\n", flagID, verb)
@@ -211,20 +210,20 @@ func runAudit(args []string) {
 		fatal(err)
 	}
 
-	resp, err := client.GetAuditLog(context.Background(), connect.NewRequest(&pbflagsv1.GetAuditLogRequest{
+	resp, err := client.GetAuditLog(context.Background(), &pbflagsv1.GetAuditLogRequest{
 		FlagId: *flagFilter,
 		Limit:  int32(*limit),
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("audit log: %w", err))
 	}
 
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 
-	entries := resp.Msg.GetEntries()
+	entries := resp.GetEntries()
 	if len(entries) == 0 {
 		fmt.Println("No audit entries.")
 		return

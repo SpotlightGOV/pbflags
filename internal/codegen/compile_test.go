@@ -39,7 +39,7 @@ func TestGoldenFilesCompile(t *testing.T) {
 go 1.26
 
 require (
-	connectrpc.com/connect v1.19.1
+	connectrpc.com/connect/v2 v2.2.0
 	github.com/SpotlightGOV/pbflags v0.0.0
 	google.golang.org/protobuf v1.36.11
 )
@@ -106,7 +106,7 @@ func TestSuccessfulEvaluation(t *testing.T) {
 go 1.26
 
 require (
-	connectrpc.com/connect v1.19.1
+	connectrpc.com/connect/v2 v2.2.0
 	github.com/SpotlightGOV/pbflags v0.0.0
 	google.golang.org/protobuf v1.36.11
 )

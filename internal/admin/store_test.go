@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -315,9 +315,9 @@ func TestGetKilledFlags_Empty(t *testing.T) {
 func TestUpdateFlagState_EmptyFlagID(t *testing.T) {
 	t.Parallel()
 	env := setupTestEnv(t)
-	_, err := env.admin.UpdateFlagState(context.Background(), connect.NewRequest(&pbflagsv1.UpdateFlagStateRequest{
+	_, err := env.admin.UpdateFlagState(context.Background(), &pbflagsv1.UpdateFlagStateRequest{
 		FlagId: "", State: pbflagsv1.State_STATE_ENABLED, Actor: "admin",
-	}))
+	})
 	require.Error(t, err)
 	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 }
@@ -325,9 +325,9 @@ func TestUpdateFlagState_EmptyFlagID(t *testing.T) {
 func TestUpdateFlagState_UnspecifiedState(t *testing.T) {
 	t.Parallel()
 	env := setupTestEnv(t)
-	_, err := env.admin.UpdateFlagState(context.Background(), connect.NewRequest(&pbflagsv1.UpdateFlagStateRequest{
+	_, err := env.admin.UpdateFlagState(context.Background(), &pbflagsv1.UpdateFlagStateRequest{
 		FlagId: "feat/1", State: pbflagsv1.State_STATE_UNSPECIFIED, Actor: "admin",
-	}))
+	})
 	require.Error(t, err)
 	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 }
@@ -341,17 +341,17 @@ func TestUpdateFlagState_Lifecycle(t *testing.T) {
 	})
 
 	// DEFAULT → KILLED.
-	_, err := env.admin.UpdateFlagState(ctx, connect.NewRequest(&pbflagsv1.UpdateFlagStateRequest{
+	_, err := env.admin.UpdateFlagState(ctx, &pbflagsv1.UpdateFlagStateRequest{
 		FlagId: tf.FlagID(1), State: pbflagsv1.State_STATE_KILLED, Actor: "admin",
-	}))
+	})
 	require.NoError(t, err)
 	resp, _ := env.store.GetFlagState(ctx, tf.FlagID(1))
 	assert.Equal(t, pbflagsv1.State_STATE_KILLED, resp.Flag.State)
 
 	// KILLED → DEFAULT.
-	_, err = env.admin.UpdateFlagState(ctx, connect.NewRequest(&pbflagsv1.UpdateFlagStateRequest{
+	_, err = env.admin.UpdateFlagState(ctx, &pbflagsv1.UpdateFlagStateRequest{
 		FlagId: tf.FlagID(1), State: pbflagsv1.State_STATE_DEFAULT, Actor: "admin",
-	}))
+	})
 	require.NoError(t, err)
 	resp, _ = env.store.GetFlagState(ctx, tf.FlagID(1))
 	assert.Equal(t, pbflagsv1.State_STATE_DEFAULT, resp.Flag.State)
@@ -360,7 +360,7 @@ func TestUpdateFlagState_Lifecycle(t *testing.T) {
 func TestGetFlag_NotFound(t *testing.T) {
 	t.Parallel()
 	env := setupTestEnv(t)
-	_, err := env.admin.GetFlag(context.Background(), connect.NewRequest(&pbflagsv1.GetFlagRequest{FlagId: "nonexistent"}))
+	_, err := env.admin.GetFlag(context.Background(), &pbflagsv1.GetFlagRequest{FlagId: "nonexistent"})
 	require.Error(t, err)
 	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
 }

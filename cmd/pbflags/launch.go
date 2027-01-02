@@ -9,8 +9,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"connectrpc.com/connect"
-
 	pbflagsv1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
 	"github.com/SpotlightGOV/pbflags/internal/adminclient"
 )
@@ -69,19 +67,19 @@ func runLaunchList(args []string) {
 		fatal(err)
 	}
 
-	resp, err := client.ListLaunches(context.Background(), connect.NewRequest(&pbflagsv1.ListLaunchesRequest{
+	resp, err := client.ListLaunches(context.Background(), &pbflagsv1.ListLaunchesRequest{
 		FeatureId: *feature,
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("list launches: %w", err))
 	}
 
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 
-	launches := resp.Msg.GetLaunches()
+	launches := resp.GetLaunches()
 	if len(launches) == 0 {
 		fmt.Println("No launches found.")
 		return
@@ -121,19 +119,19 @@ func runLaunchGet(args []string) {
 		fatal(err)
 	}
 
-	resp, err := client.GetLaunch(context.Background(), connect.NewRequest(&pbflagsv1.GetLaunchRequest{
+	resp, err := client.GetLaunch(context.Background(), &pbflagsv1.GetLaunchRequest{
 		LaunchId: fs.Args()[0],
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("get launch: %w", err))
 	}
 
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 
-	l := resp.Msg.GetLaunch()
+	l := resp.GetLaunch()
 	if l == nil {
 		fmt.Fprintf(os.Stderr, "launch %q not found\n", fs.Args()[0])
 		os.Exit(1)
@@ -185,22 +183,22 @@ func runLaunchRamp(args []string) {
 		fatal(err)
 	}
 
-	resp, err := client.UpdateLaunchRamp(context.Background(), connect.NewRequest(&pbflagsv1.UpdateLaunchRampRequest{
+	resp, err := client.UpdateLaunchRamp(context.Background(), &pbflagsv1.UpdateLaunchRampRequest{
 		LaunchId:       fs.Args()[0],
 		RampPercentage: int32(pct),
 		Source:         "cli",
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("update launch ramp: %w", err))
 	}
 
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 	fmt.Printf("%s ramped to %d%%\n", fs.Args()[0], pct)
-	if resp.Msg.GetWarning() != "" {
-		fmt.Fprintf(os.Stderr, "warning: %s\n", resp.Msg.GetWarning())
+	if resp.GetWarning() != "" {
+		fmt.Fprintf(os.Stderr, "warning: %s\n", resp.GetWarning())
 	}
 }
 
@@ -221,16 +219,16 @@ func runLaunchStatus(args []string) {
 		fatal(err)
 	}
 
-	resp, err := client.UpdateLaunchStatus(context.Background(), connect.NewRequest(&pbflagsv1.UpdateLaunchStatusRequest{
+	resp, err := client.UpdateLaunchStatus(context.Background(), &pbflagsv1.UpdateLaunchStatusRequest{
 		LaunchId: fs.Args()[0],
 		Status:   fs.Args()[1],
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("update launch status: %w", err))
 	}
 
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 	fmt.Printf("%s status set to %s\n", fs.Args()[0], fs.Args()[1])
@@ -252,15 +250,15 @@ func runLaunchKill(args []string) {
 		fatal(err)
 	}
 
-	resp, err := client.KillLaunch(context.Background(), connect.NewRequest(&pbflagsv1.KillLaunchRequest{
+	resp, err := client.KillLaunch(context.Background(), &pbflagsv1.KillLaunchRequest{
 		LaunchId: fs.Args()[0],
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("kill launch: %w", err))
 	}
 
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 	fmt.Printf("%s killed\n", fs.Args()[0])
@@ -284,31 +282,31 @@ func runLaunchSoak(args []string) {
 	}
 
 	// Set ramp to 100%.
-	rampResp, err := client.UpdateLaunchRamp(context.Background(), connect.NewRequest(&pbflagsv1.UpdateLaunchRampRequest{
+	rampResp, err := client.UpdateLaunchRamp(context.Background(), &pbflagsv1.UpdateLaunchRampRequest{
 		LaunchId:       launchID,
 		RampPercentage: 100,
 		Source:         "cli",
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("set ramp to 100%%: %w", err))
 	}
 
 	// Set status to SOAKING.
-	statusResp, err := client.UpdateLaunchStatus(context.Background(), connect.NewRequest(&pbflagsv1.UpdateLaunchStatusRequest{
+	statusResp, err := client.UpdateLaunchStatus(context.Background(), &pbflagsv1.UpdateLaunchStatusRequest{
 		LaunchId: launchID,
 		Status:   "SOAKING",
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("set status to SOAKING: %w", err))
 	}
 
 	if *jsonOut {
-		printJSON(statusResp.Msg)
+		printJSON(statusResp)
 		return
 	}
 	fmt.Printf("%s ramped to 100%% and status set to SOAKING\n", launchID)
-	if rampResp.Msg.GetWarning() != "" {
-		fmt.Fprintf(os.Stderr, "warning: %s\n", rampResp.Msg.GetWarning())
+	if rampResp.GetWarning() != "" {
+		fmt.Fprintf(os.Stderr, "warning: %s\n", rampResp.GetWarning())
 	}
 }
 
@@ -329,16 +327,16 @@ func runLaunchAbandon(args []string) {
 		fatal(err)
 	}
 
-	resp, err := client.UpdateLaunchStatus(context.Background(), connect.NewRequest(&pbflagsv1.UpdateLaunchStatusRequest{
+	resp, err := client.UpdateLaunchStatus(context.Background(), &pbflagsv1.UpdateLaunchStatusRequest{
 		LaunchId: launchID,
 		Status:   "ABANDONED",
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("abandon launch: %w", err))
 	}
 
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 	fmt.Printf("%s abandoned\n", launchID)
@@ -360,15 +358,15 @@ func runLaunchUnkill(args []string) {
 		fatal(err)
 	}
 
-	resp, err := client.UnkillLaunch(context.Background(), connect.NewRequest(&pbflagsv1.UnkillLaunchRequest{
+	resp, err := client.UnkillLaunch(context.Background(), &pbflagsv1.UnkillLaunchRequest{
 		LaunchId: fs.Args()[0],
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("unkill launch: %w", err))
 	}
 
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 	fmt.Printf("%s unkilled\n", fs.Args()[0])

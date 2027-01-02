@@ -23,11 +23,48 @@ This order matters because `pbflags-admin` and `pbflags-evaluator` do not run mi
 
 ## Version-specific upgrade guides
 
+- [Connect v2 (v0.26.0)](#connect-v2-v0260) — the generated Go service clients and handlers use connect-go v2
 - [Proto conditions and authoritative ramp (v0.18.0)](#proto-conditions-and-authoritative-ramp-v0180) — conditions move from JSONB to proto bytea, ramp_percentage becomes config-authoritative
 - [Launches and evaluation scopes (v0.17.0)](#launches-and-evaluation-scopes-v0170) — gradual rollouts, per-condition overrides, scope-based codegen
 - [Conditions and config-driven flags (v0.16.0)](#conditions-and-config-driven-flags-v0160) — migrating from overrides to YAML conditions
 - [Evaluation context dimensions (v0.15.0)](#evaluation-context-dimensions-v0150) — replacing layers with context dimensions
 - [User-defined layers](archive/upgrade-guide-user-defined-layers.md) — historical guide for pre-v0.15 layer migrations (archived)
+
+---
+
+## Connect v2 (v0.26.0)
+
+The Go module now uses [connect-go v2](https://github.com/connectrpc/connect-go/blob/main/docs/v2-migration.md)
+(`connectrpc.com/connect/v2`). The wire protocol is unchanged, so old and new
+binaries and clients work together, in any upgrade order.
+
+**No change needed** if you only use generated flag clients with
+`pbflags.Connect`, or the Java client.
+
+**Update your Go code** if you use `pbflagsv1connect` directly, or serve a
+`pbflagstest.InMemoryEvaluator` over HTTP. Requests and responses are plain
+messages, without `connect.Request` and `connect.Response`. Clients are built
+from a transport, and handlers are registered on a server:
+
+```go
+// Before
+client := pbflagsv1connect.NewFlagEvaluatorServiceClient(http.DefaultClient, url)
+mux.Handle(pbflagsv1connect.NewFlagEvaluatorServiceHandler(eval))
+
+// After
+client := pbflagsv1connect.NewFlagEvaluatorServiceClient(
+	connect.NewClient(connecthttp.NewTransport(http.DefaultClient, url)))
+
+server := connect.NewServer()
+pbflagsv1connect.RegisterFlagEvaluatorServiceHandler(server, eval)
+connecthttp.Mount(mux, server)
+```
+
+The rest of your code can stay on connect-go v1: both versions work in one
+module.
+
+**Servers now reject requests over 4 MiB** with `resource_exhausted`. This is
+the connect-go v2 default; before, there was no limit.
 
 ---
 
@@ -391,8 +428,9 @@ The `Status()` method has been removed from generated interfaces. If you
 need evaluator health checks, use the Connect client directly:
 
 ```go
-healthClient := pbflagsv1connect.NewFlagEvaluatorServiceClient(httpClient, url)
-resp, err := healthClient.Health(ctx, connect.NewRequest(&pbflagsv1.HealthRequest{}))
+healthClient := pbflagsv1connect.NewFlagEvaluatorServiceClient(
+	connect.NewClient(connecthttp.NewTransport(httpClient, url)))
+resp, err := healthClient.Health(ctx, &pbflagsv1.HealthRequest{})
 ```
 
 ### Wire protocol

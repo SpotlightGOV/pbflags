@@ -3,7 +3,7 @@ package evaluator
 import (
 	"context"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
@@ -47,33 +47,33 @@ func NewService(eval *Evaluator, tracker *HealthTracker, cache *CacheStore, stat
 }
 
 // Evaluate resolves a single flag value.
-func (s *Service) Evaluate(ctx context.Context, req *connect.Request[pbflagsv1.EvaluateRequest]) (*connect.Response[pbflagsv1.EvaluateResponse], error) {
-	evalCtx, err := s.unmarshalEvalContext(req.Msg.Context)
+func (s *Service) Evaluate(ctx context.Context, req *pbflagsv1.EvaluateRequest) (*pbflagsv1.EvaluateResponse, error) {
+	evalCtx, err := s.unmarshalEvalContext(req.Context)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
 
-	value, source := s.evaluator.EvaluateWithContext(ctx, req.Msg.FlagId, evalCtx)
+	value, source := s.evaluator.EvaluateWithContext(ctx, req.FlagId, evalCtx)
 
-	s.evaluator.logEvalDecision(ctx, req.Msg.FlagId, value, source)
+	s.evaluator.logEvalDecision(ctx, req.FlagId, value, source)
 
-	return connect.NewResponse(&pbflagsv1.EvaluateResponse{
-		FlagId: req.Msg.FlagId,
+	return &pbflagsv1.EvaluateResponse{
+		FlagId: req.FlagId,
 		Value:  value,
 		Source: source,
-	}), nil
+	}, nil
 }
 
 // BulkEvaluate resolves multiple flags at once.
-func (s *Service) BulkEvaluate(ctx context.Context, req *connect.Request[pbflagsv1.BulkEvaluateRequest]) (*connect.Response[pbflagsv1.BulkEvaluateResponse], error) {
-	flagIDs := req.Msg.FlagIds
+func (s *Service) BulkEvaluate(ctx context.Context, req *pbflagsv1.BulkEvaluateRequest) (*pbflagsv1.BulkEvaluateResponse, error) {
+	flagIDs := req.FlagIds
 	if len(flagIDs) == 0 {
-		return connect.NewResponse(&pbflagsv1.BulkEvaluateResponse{}), nil
+		return &pbflagsv1.BulkEvaluateResponse{}, nil
 	}
 
-	evalCtx, err := s.unmarshalEvalContext(req.Msg.Context)
+	evalCtx, err := s.unmarshalEvalContext(req.Context)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
 
 	evaluations := make([]*pbflagsv1.EvaluateResponse, 0, len(flagIDs))
@@ -87,47 +87,47 @@ func (s *Service) BulkEvaluate(ctx context.Context, req *connect.Request[pbflags
 		})
 	}
 
-	return connect.NewResponse(&pbflagsv1.BulkEvaluateResponse{
+	return &pbflagsv1.BulkEvaluateResponse{
 		Evaluations: evaluations,
-	}), nil
+	}, nil
 }
 
 // Health returns the evaluator's current health and degradation status.
-func (s *Service) Health(_ context.Context, _ *connect.Request[pbflagsv1.HealthRequest]) (*connect.Response[pbflagsv1.HealthResponse], error) {
-	return connect.NewResponse(&pbflagsv1.HealthResponse{
+func (s *Service) Health(_ context.Context, _ *pbflagsv1.HealthRequest) (*pbflagsv1.HealthResponse, error) {
+	return &pbflagsv1.HealthResponse{
 		Status:                    s.tracker.Status(),
 		SecondsSinceServerContact: s.tracker.SecondsSinceContact(),
 		CachedFlagCount:           s.cache.CachedFlagCount(),
 		ConsecutiveFailures:       s.tracker.ConsecutiveFailures(),
-	}), nil
+	}, nil
 }
 
 // GetFlagState fetches state for a single flag via the StateServer.
-func (s *Service) GetFlagState(ctx context.Context, req *connect.Request[pbflagsv1.GetFlagStateRequest]) (*connect.Response[pbflagsv1.GetFlagStateResponse], error) {
-	flagID := req.Msg.FlagId
+func (s *Service) GetFlagState(ctx context.Context, req *pbflagsv1.GetFlagStateRequest) (*pbflagsv1.GetFlagStateResponse, error) {
+	flagID := req.FlagId
 	if flagID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, nil)
+		return nil, connect.NewError(connect.CodeInvalidArgument, "")
 	}
 	resp, err := s.state.GetFlagStateProto(ctx, flagID)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 	if resp == nil {
-		return nil, connect.NewError(connect.CodeNotFound, nil)
+		return nil, connect.NewError(connect.CodeNotFound, "")
 	}
-	return connect.NewResponse(resp), nil
+	return resp, nil
 }
 
 // GetKilledFlags fetches the current kill set via the StateServer.
-func (s *Service) GetKilledFlags(ctx context.Context, _ *connect.Request[pbflagsv1.GetKilledFlagsRequest]) (*connect.Response[pbflagsv1.GetKilledFlagsResponse], error) {
+func (s *Service) GetKilledFlags(ctx context.Context, _ *pbflagsv1.GetKilledFlagsRequest) (*pbflagsv1.GetKilledFlagsResponse, error) {
 	resp, err := s.state.GetKilledFlagsProto(ctx)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
-	return connect.NewResponse(resp), nil
+	return resp, nil
 }
 
 // GetOverrides returns an empty response. The overrides table has been removed.
-func (s *Service) GetOverrides(_ context.Context, _ *connect.Request[pbflagsv1.GetOverridesRequest]) (*connect.Response[pbflagsv1.GetOverridesResponse], error) {
-	return connect.NewResponse(&pbflagsv1.GetOverridesResponse{}), nil
+func (s *Service) GetOverrides(_ context.Context, _ *pbflagsv1.GetOverridesRequest) (*pbflagsv1.GetOverridesResponse, error) {
+	return &pbflagsv1.GetOverridesResponse{}, nil
 }

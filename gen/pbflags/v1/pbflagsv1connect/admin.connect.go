@@ -5,633 +5,765 @@
 package pbflagsv1connect
 
 import (
-	connect "connectrpc.com/connect"
 	context "context"
-	errors "errors"
-	v1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
-	http "net/http"
-	strings "strings"
-)
+	sync "sync"
 
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
+	connect "connectrpc.com/connect/v2"
+	v1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
+)
 
 const (
 	// FlagAdminServiceName is the fully-qualified name of the FlagAdminService service.
 	FlagAdminServiceName = "pbflags.v1.FlagAdminService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// FlagAdminServiceListFeaturesProcedure is the fully-qualified name of the FlagAdminService's
+	// FlagAdminServiceListFeaturesProcedure is the procedure name of the FlagAdminService's
 	// ListFeatures RPC.
 	FlagAdminServiceListFeaturesProcedure = "/pbflags.v1.FlagAdminService/ListFeatures"
-	// FlagAdminServiceGetFlagProcedure is the fully-qualified name of the FlagAdminService's GetFlag
-	// RPC.
+	// FlagAdminServiceGetFlagProcedure is the procedure name of the FlagAdminService's GetFlag RPC.
 	FlagAdminServiceGetFlagProcedure = "/pbflags.v1.FlagAdminService/GetFlag"
-	// FlagAdminServiceUpdateFlagStateProcedure is the fully-qualified name of the FlagAdminService's
+	// FlagAdminServiceUpdateFlagStateProcedure is the procedure name of the FlagAdminService's
 	// UpdateFlagState RPC.
 	FlagAdminServiceUpdateFlagStateProcedure = "/pbflags.v1.FlagAdminService/UpdateFlagState"
-	// FlagAdminServiceSetFlagOverrideProcedure is the fully-qualified name of the FlagAdminService's
+	// FlagAdminServiceSetFlagOverrideProcedure is the procedure name of the FlagAdminService's
 	// SetFlagOverride RPC.
 	FlagAdminServiceSetFlagOverrideProcedure = "/pbflags.v1.FlagAdminService/SetFlagOverride"
-	// FlagAdminServiceRemoveFlagOverrideProcedure is the fully-qualified name of the FlagAdminService's
+	// FlagAdminServiceRemoveFlagOverrideProcedure is the procedure name of the FlagAdminService's
 	// RemoveFlagOverride RPC.
 	FlagAdminServiceRemoveFlagOverrideProcedure = "/pbflags.v1.FlagAdminService/RemoveFlagOverride"
-	// FlagAdminServiceGetAuditLogProcedure is the fully-qualified name of the FlagAdminService's
-	// GetAuditLog RPC.
+	// FlagAdminServiceGetAuditLogProcedure is the procedure name of the FlagAdminService's GetAuditLog
+	// RPC.
 	FlagAdminServiceGetAuditLogProcedure = "/pbflags.v1.FlagAdminService/GetAuditLog"
-	// FlagAdminServiceListLaunchesProcedure is the fully-qualified name of the FlagAdminService's
+	// FlagAdminServiceListLaunchesProcedure is the procedure name of the FlagAdminService's
 	// ListLaunches RPC.
 	FlagAdminServiceListLaunchesProcedure = "/pbflags.v1.FlagAdminService/ListLaunches"
-	// FlagAdminServiceGetLaunchProcedure is the fully-qualified name of the FlagAdminService's
-	// GetLaunch RPC.
+	// FlagAdminServiceGetLaunchProcedure is the procedure name of the FlagAdminService's GetLaunch RPC.
 	FlagAdminServiceGetLaunchProcedure = "/pbflags.v1.FlagAdminService/GetLaunch"
-	// FlagAdminServiceUpdateLaunchRampProcedure is the fully-qualified name of the FlagAdminService's
+	// FlagAdminServiceUpdateLaunchRampProcedure is the procedure name of the FlagAdminService's
 	// UpdateLaunchRamp RPC.
 	FlagAdminServiceUpdateLaunchRampProcedure = "/pbflags.v1.FlagAdminService/UpdateLaunchRamp"
-	// FlagAdminServiceUpdateLaunchStatusProcedure is the fully-qualified name of the FlagAdminService's
+	// FlagAdminServiceUpdateLaunchStatusProcedure is the procedure name of the FlagAdminService's
 	// UpdateLaunchStatus RPC.
 	FlagAdminServiceUpdateLaunchStatusProcedure = "/pbflags.v1.FlagAdminService/UpdateLaunchStatus"
-	// FlagAdminServiceKillLaunchProcedure is the fully-qualified name of the FlagAdminService's
-	// KillLaunch RPC.
+	// FlagAdminServiceKillLaunchProcedure is the procedure name of the FlagAdminService's KillLaunch
+	// RPC.
 	FlagAdminServiceKillLaunchProcedure = "/pbflags.v1.FlagAdminService/KillLaunch"
-	// FlagAdminServiceUnkillLaunchProcedure is the fully-qualified name of the FlagAdminService's
+	// FlagAdminServiceUnkillLaunchProcedure is the procedure name of the FlagAdminService's
 	// UnkillLaunch RPC.
 	FlagAdminServiceUnkillLaunchProcedure = "/pbflags.v1.FlagAdminService/UnkillLaunch"
-	// FlagAdminServiceAcquireSyncLockProcedure is the fully-qualified name of the FlagAdminService's
+	// FlagAdminServiceAcquireSyncLockProcedure is the procedure name of the FlagAdminService's
 	// AcquireSyncLock RPC.
 	FlagAdminServiceAcquireSyncLockProcedure = "/pbflags.v1.FlagAdminService/AcquireSyncLock"
-	// FlagAdminServiceReleaseSyncLockProcedure is the fully-qualified name of the FlagAdminService's
+	// FlagAdminServiceReleaseSyncLockProcedure is the procedure name of the FlagAdminService's
 	// ReleaseSyncLock RPC.
 	FlagAdminServiceReleaseSyncLockProcedure = "/pbflags.v1.FlagAdminService/ReleaseSyncLock"
-	// FlagAdminServiceGetSyncLockProcedure is the fully-qualified name of the FlagAdminService's
-	// GetSyncLock RPC.
+	// FlagAdminServiceGetSyncLockProcedure is the procedure name of the FlagAdminService's GetSyncLock
+	// RPC.
 	FlagAdminServiceGetSyncLockProcedure = "/pbflags.v1.FlagAdminService/GetSyncLock"
-	// FlagAdminServiceSetConditionOverrideProcedure is the fully-qualified name of the
-	// FlagAdminService's SetConditionOverride RPC.
+	// FlagAdminServiceSetConditionOverrideProcedure is the procedure name of the FlagAdminService's
+	// SetConditionOverride RPC.
 	FlagAdminServiceSetConditionOverrideProcedure = "/pbflags.v1.FlagAdminService/SetConditionOverride"
-	// FlagAdminServiceClearConditionOverrideProcedure is the fully-qualified name of the
-	// FlagAdminService's ClearConditionOverride RPC.
+	// FlagAdminServiceClearConditionOverrideProcedure is the procedure name of the FlagAdminService's
+	// ClearConditionOverride RPC.
 	FlagAdminServiceClearConditionOverrideProcedure = "/pbflags.v1.FlagAdminService/ClearConditionOverride"
-	// FlagAdminServiceClearAllConditionOverridesProcedure is the fully-qualified name of the
+	// FlagAdminServiceClearAllConditionOverridesProcedure is the procedure name of the
 	// FlagAdminService's ClearAllConditionOverrides RPC.
 	FlagAdminServiceClearAllConditionOverridesProcedure = "/pbflags.v1.FlagAdminService/ClearAllConditionOverrides"
-	// FlagAdminServiceListConditionOverridesProcedure is the fully-qualified name of the
-	// FlagAdminService's ListConditionOverrides RPC.
+	// FlagAdminServiceListConditionOverridesProcedure is the procedure name of the FlagAdminService's
+	// ListConditionOverrides RPC.
 	FlagAdminServiceListConditionOverridesProcedure = "/pbflags.v1.FlagAdminService/ListConditionOverrides"
+)
+
+var (
+	flagAdminServiceListFeaturesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("ListFeatures"),
+			Procedure:  FlagAdminServiceListFeaturesProcedure,
+		}
+	})
+	flagAdminServiceGetFlagSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("GetFlag"),
+			Procedure:  FlagAdminServiceGetFlagProcedure,
+		}
+	})
+	flagAdminServiceUpdateFlagStateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("UpdateFlagState"),
+			Procedure:  FlagAdminServiceUpdateFlagStateProcedure,
+		}
+	})
+	flagAdminServiceSetFlagOverrideSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("SetFlagOverride"),
+			Procedure:  FlagAdminServiceSetFlagOverrideProcedure,
+		}
+	})
+	flagAdminServiceRemoveFlagOverrideSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("RemoveFlagOverride"),
+			Procedure:  FlagAdminServiceRemoveFlagOverrideProcedure,
+		}
+	})
+	flagAdminServiceGetAuditLogSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("GetAuditLog"),
+			Procedure:  FlagAdminServiceGetAuditLogProcedure,
+		}
+	})
+	flagAdminServiceListLaunchesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("ListLaunches"),
+			Procedure:  FlagAdminServiceListLaunchesProcedure,
+		}
+	})
+	flagAdminServiceGetLaunchSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("GetLaunch"),
+			Procedure:  FlagAdminServiceGetLaunchProcedure,
+		}
+	})
+	flagAdminServiceUpdateLaunchRampSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("UpdateLaunchRamp"),
+			Procedure:  FlagAdminServiceUpdateLaunchRampProcedure,
+		}
+	})
+	flagAdminServiceUpdateLaunchStatusSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("UpdateLaunchStatus"),
+			Procedure:  FlagAdminServiceUpdateLaunchStatusProcedure,
+		}
+	})
+	flagAdminServiceKillLaunchSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("KillLaunch"),
+			Procedure:  FlagAdminServiceKillLaunchProcedure,
+		}
+	})
+	flagAdminServiceUnkillLaunchSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("UnkillLaunch"),
+			Procedure:  FlagAdminServiceUnkillLaunchProcedure,
+		}
+	})
+	flagAdminServiceAcquireSyncLockSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("AcquireSyncLock"),
+			Procedure:  FlagAdminServiceAcquireSyncLockProcedure,
+		}
+	})
+	flagAdminServiceReleaseSyncLockSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("ReleaseSyncLock"),
+			Procedure:  FlagAdminServiceReleaseSyncLockProcedure,
+		}
+	})
+	flagAdminServiceGetSyncLockSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("GetSyncLock"),
+			Procedure:  FlagAdminServiceGetSyncLockProcedure,
+		}
+	})
+	flagAdminServiceSetConditionOverrideSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("SetConditionOverride"),
+			Procedure:  FlagAdminServiceSetConditionOverrideProcedure,
+		}
+	})
+	flagAdminServiceClearConditionOverrideSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("ClearConditionOverride"),
+			Procedure:  FlagAdminServiceClearConditionOverrideProcedure,
+		}
+	})
+	flagAdminServiceClearAllConditionOverridesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("ClearAllConditionOverrides"),
+			Procedure:  FlagAdminServiceClearAllConditionOverridesProcedure,
+		}
+	})
+	flagAdminServiceListConditionOverridesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods().ByName("ListConditionOverrides"),
+			Procedure:  FlagAdminServiceListConditionOverridesProcedure,
+		}
+	})
 )
 
 // FlagAdminServiceClient is a client for the pbflags.v1.FlagAdminService service.
 type FlagAdminServiceClient interface {
-	ListFeatures(context.Context, *connect.Request[v1.ListFeaturesRequest]) (*connect.Response[v1.ListFeaturesResponse], error)
-	GetFlag(context.Context, *connect.Request[v1.GetFlagRequest]) (*connect.Response[v1.GetFlagResponse], error)
-	UpdateFlagState(context.Context, *connect.Request[v1.UpdateFlagStateRequest]) (*connect.Response[v1.UpdateFlagStateResponse], error)
-	SetFlagOverride(context.Context, *connect.Request[v1.SetFlagOverrideRequest]) (*connect.Response[v1.SetFlagOverrideResponse], error)
-	RemoveFlagOverride(context.Context, *connect.Request[v1.RemoveFlagOverrideRequest]) (*connect.Response[v1.RemoveFlagOverrideResponse], error)
-	GetAuditLog(context.Context, *connect.Request[v1.GetAuditLogRequest]) (*connect.Response[v1.GetAuditLogResponse], error)
+	ListFeatures(context.Context, *v1.ListFeaturesRequest) (*v1.ListFeaturesResponse, error)
+	GetFlag(context.Context, *v1.GetFlagRequest) (*v1.GetFlagResponse, error)
+	UpdateFlagState(context.Context, *v1.UpdateFlagStateRequest) (*v1.UpdateFlagStateResponse, error)
+	SetFlagOverride(context.Context, *v1.SetFlagOverrideRequest) (*v1.SetFlagOverrideResponse, error)
+	RemoveFlagOverride(context.Context, *v1.RemoveFlagOverrideRequest) (*v1.RemoveFlagOverrideResponse, error)
+	GetAuditLog(context.Context, *v1.GetAuditLogRequest) (*v1.GetAuditLogResponse, error)
 	// Launch lifecycle RPCs.
-	ListLaunches(context.Context, *connect.Request[v1.ListLaunchesRequest]) (*connect.Response[v1.ListLaunchesResponse], error)
-	GetLaunch(context.Context, *connect.Request[v1.GetLaunchRequest]) (*connect.Response[v1.GetLaunchResponse], error)
-	UpdateLaunchRamp(context.Context, *connect.Request[v1.UpdateLaunchRampRequest]) (*connect.Response[v1.UpdateLaunchRampResponse], error)
-	UpdateLaunchStatus(context.Context, *connect.Request[v1.UpdateLaunchStatusRequest]) (*connect.Response[v1.UpdateLaunchStatusResponse], error)
-	KillLaunch(context.Context, *connect.Request[v1.KillLaunchRequest]) (*connect.Response[v1.KillLaunchResponse], error)
-	UnkillLaunch(context.Context, *connect.Request[v1.UnkillLaunchRequest]) (*connect.Response[v1.UnkillLaunchResponse], error)
+	ListLaunches(context.Context, *v1.ListLaunchesRequest) (*v1.ListLaunchesResponse, error)
+	GetLaunch(context.Context, *v1.GetLaunchRequest) (*v1.GetLaunchResponse, error)
+	UpdateLaunchRamp(context.Context, *v1.UpdateLaunchRampRequest) (*v1.UpdateLaunchRampResponse, error)
+	UpdateLaunchStatus(context.Context, *v1.UpdateLaunchStatusRequest) (*v1.UpdateLaunchStatusResponse, error)
+	KillLaunch(context.Context, *v1.KillLaunchRequest) (*v1.KillLaunchResponse, error)
+	UnkillLaunch(context.Context, *v1.UnkillLaunchRequest) (*v1.UnkillLaunchResponse, error)
 	// Global config-sync lock RPCs.
-	AcquireSyncLock(context.Context, *connect.Request[v1.AcquireSyncLockRequest]) (*connect.Response[v1.AcquireSyncLockResponse], error)
-	ReleaseSyncLock(context.Context, *connect.Request[v1.ReleaseSyncLockRequest]) (*connect.Response[v1.ReleaseSyncLockResponse], error)
-	GetSyncLock(context.Context, *connect.Request[v1.GetSyncLockRequest]) (*connect.Response[v1.GetSyncLockResponse], error)
+	AcquireSyncLock(context.Context, *v1.AcquireSyncLockRequest) (*v1.AcquireSyncLockResponse, error)
+	ReleaseSyncLock(context.Context, *v1.ReleaseSyncLockRequest) (*v1.ReleaseSyncLockResponse, error)
+	GetSyncLock(context.Context, *v1.GetSyncLockRequest) (*v1.GetSyncLockResponse, error)
 	// Per-condition value override RPCs.
-	SetConditionOverride(context.Context, *connect.Request[v1.SetConditionOverrideRequest]) (*connect.Response[v1.SetConditionOverrideResponse], error)
-	ClearConditionOverride(context.Context, *connect.Request[v1.ClearConditionOverrideRequest]) (*connect.Response[v1.ClearConditionOverrideResponse], error)
-	ClearAllConditionOverrides(context.Context, *connect.Request[v1.ClearAllConditionOverridesRequest]) (*connect.Response[v1.ClearAllConditionOverridesResponse], error)
-	ListConditionOverrides(context.Context, *connect.Request[v1.ListConditionOverridesRequest]) (*connect.Response[v1.ListConditionOverridesResponse], error)
+	SetConditionOverride(context.Context, *v1.SetConditionOverrideRequest) (*v1.SetConditionOverrideResponse, error)
+	ClearConditionOverride(context.Context, *v1.ClearConditionOverrideRequest) (*v1.ClearConditionOverrideResponse, error)
+	ClearAllConditionOverrides(context.Context, *v1.ClearAllConditionOverridesRequest) (*v1.ClearAllConditionOverridesResponse, error)
+	ListConditionOverrides(context.Context, *v1.ListConditionOverridesRequest) (*v1.ListConditionOverridesResponse, error)
 }
 
-// NewFlagAdminServiceClient constructs a client for the pbflags.v1.FlagAdminService service. By
-// default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses,
-// and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
-// connect.WithGRPC() or connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewFlagAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) FlagAdminServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	flagAdminServiceMethods := v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods()
-	return &flagAdminServiceClient{
-		listFeatures: connect.NewClient[v1.ListFeaturesRequest, v1.ListFeaturesResponse](
-			httpClient,
-			baseURL+FlagAdminServiceListFeaturesProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("ListFeatures")),
-			connect.WithClientOptions(opts...),
-		),
-		getFlag: connect.NewClient[v1.GetFlagRequest, v1.GetFlagResponse](
-			httpClient,
-			baseURL+FlagAdminServiceGetFlagProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("GetFlag")),
-			connect.WithClientOptions(opts...),
-		),
-		updateFlagState: connect.NewClient[v1.UpdateFlagStateRequest, v1.UpdateFlagStateResponse](
-			httpClient,
-			baseURL+FlagAdminServiceUpdateFlagStateProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("UpdateFlagState")),
-			connect.WithClientOptions(opts...),
-		),
-		setFlagOverride: connect.NewClient[v1.SetFlagOverrideRequest, v1.SetFlagOverrideResponse](
-			httpClient,
-			baseURL+FlagAdminServiceSetFlagOverrideProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("SetFlagOverride")),
-			connect.WithClientOptions(opts...),
-		),
-		removeFlagOverride: connect.NewClient[v1.RemoveFlagOverrideRequest, v1.RemoveFlagOverrideResponse](
-			httpClient,
-			baseURL+FlagAdminServiceRemoveFlagOverrideProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("RemoveFlagOverride")),
-			connect.WithClientOptions(opts...),
-		),
-		getAuditLog: connect.NewClient[v1.GetAuditLogRequest, v1.GetAuditLogResponse](
-			httpClient,
-			baseURL+FlagAdminServiceGetAuditLogProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("GetAuditLog")),
-			connect.WithClientOptions(opts...),
-		),
-		listLaunches: connect.NewClient[v1.ListLaunchesRequest, v1.ListLaunchesResponse](
-			httpClient,
-			baseURL+FlagAdminServiceListLaunchesProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("ListLaunches")),
-			connect.WithClientOptions(opts...),
-		),
-		getLaunch: connect.NewClient[v1.GetLaunchRequest, v1.GetLaunchResponse](
-			httpClient,
-			baseURL+FlagAdminServiceGetLaunchProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("GetLaunch")),
-			connect.WithClientOptions(opts...),
-		),
-		updateLaunchRamp: connect.NewClient[v1.UpdateLaunchRampRequest, v1.UpdateLaunchRampResponse](
-			httpClient,
-			baseURL+FlagAdminServiceUpdateLaunchRampProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("UpdateLaunchRamp")),
-			connect.WithClientOptions(opts...),
-		),
-		updateLaunchStatus: connect.NewClient[v1.UpdateLaunchStatusRequest, v1.UpdateLaunchStatusResponse](
-			httpClient,
-			baseURL+FlagAdminServiceUpdateLaunchStatusProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("UpdateLaunchStatus")),
-			connect.WithClientOptions(opts...),
-		),
-		killLaunch: connect.NewClient[v1.KillLaunchRequest, v1.KillLaunchResponse](
-			httpClient,
-			baseURL+FlagAdminServiceKillLaunchProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("KillLaunch")),
-			connect.WithClientOptions(opts...),
-		),
-		unkillLaunch: connect.NewClient[v1.UnkillLaunchRequest, v1.UnkillLaunchResponse](
-			httpClient,
-			baseURL+FlagAdminServiceUnkillLaunchProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("UnkillLaunch")),
-			connect.WithClientOptions(opts...),
-		),
-		acquireSyncLock: connect.NewClient[v1.AcquireSyncLockRequest, v1.AcquireSyncLockResponse](
-			httpClient,
-			baseURL+FlagAdminServiceAcquireSyncLockProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("AcquireSyncLock")),
-			connect.WithClientOptions(opts...),
-		),
-		releaseSyncLock: connect.NewClient[v1.ReleaseSyncLockRequest, v1.ReleaseSyncLockResponse](
-			httpClient,
-			baseURL+FlagAdminServiceReleaseSyncLockProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("ReleaseSyncLock")),
-			connect.WithClientOptions(opts...),
-		),
-		getSyncLock: connect.NewClient[v1.GetSyncLockRequest, v1.GetSyncLockResponse](
-			httpClient,
-			baseURL+FlagAdminServiceGetSyncLockProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("GetSyncLock")),
-			connect.WithClientOptions(opts...),
-		),
-		setConditionOverride: connect.NewClient[v1.SetConditionOverrideRequest, v1.SetConditionOverrideResponse](
-			httpClient,
-			baseURL+FlagAdminServiceSetConditionOverrideProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("SetConditionOverride")),
-			connect.WithClientOptions(opts...),
-		),
-		clearConditionOverride: connect.NewClient[v1.ClearConditionOverrideRequest, v1.ClearConditionOverrideResponse](
-			httpClient,
-			baseURL+FlagAdminServiceClearConditionOverrideProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("ClearConditionOverride")),
-			connect.WithClientOptions(opts...),
-		),
-		clearAllConditionOverrides: connect.NewClient[v1.ClearAllConditionOverridesRequest, v1.ClearAllConditionOverridesResponse](
-			httpClient,
-			baseURL+FlagAdminServiceClearAllConditionOverridesProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("ClearAllConditionOverrides")),
-			connect.WithClientOptions(opts...),
-		),
-		listConditionOverrides: connect.NewClient[v1.ListConditionOverridesRequest, v1.ListConditionOverridesResponse](
-			httpClient,
-			baseURL+FlagAdminServiceListConditionOverridesProcedure,
-			connect.WithSchema(flagAdminServiceMethods.ByName("ListConditionOverrides")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// flagAdminServiceClient implements FlagAdminServiceClient.
-type flagAdminServiceClient struct {
-	listFeatures               *connect.Client[v1.ListFeaturesRequest, v1.ListFeaturesResponse]
-	getFlag                    *connect.Client[v1.GetFlagRequest, v1.GetFlagResponse]
-	updateFlagState            *connect.Client[v1.UpdateFlagStateRequest, v1.UpdateFlagStateResponse]
-	setFlagOverride            *connect.Client[v1.SetFlagOverrideRequest, v1.SetFlagOverrideResponse]
-	removeFlagOverride         *connect.Client[v1.RemoveFlagOverrideRequest, v1.RemoveFlagOverrideResponse]
-	getAuditLog                *connect.Client[v1.GetAuditLogRequest, v1.GetAuditLogResponse]
-	listLaunches               *connect.Client[v1.ListLaunchesRequest, v1.ListLaunchesResponse]
-	getLaunch                  *connect.Client[v1.GetLaunchRequest, v1.GetLaunchResponse]
-	updateLaunchRamp           *connect.Client[v1.UpdateLaunchRampRequest, v1.UpdateLaunchRampResponse]
-	updateLaunchStatus         *connect.Client[v1.UpdateLaunchStatusRequest, v1.UpdateLaunchStatusResponse]
-	killLaunch                 *connect.Client[v1.KillLaunchRequest, v1.KillLaunchResponse]
-	unkillLaunch               *connect.Client[v1.UnkillLaunchRequest, v1.UnkillLaunchResponse]
-	acquireSyncLock            *connect.Client[v1.AcquireSyncLockRequest, v1.AcquireSyncLockResponse]
-	releaseSyncLock            *connect.Client[v1.ReleaseSyncLockRequest, v1.ReleaseSyncLockResponse]
-	getSyncLock                *connect.Client[v1.GetSyncLockRequest, v1.GetSyncLockResponse]
-	setConditionOverride       *connect.Client[v1.SetConditionOverrideRequest, v1.SetConditionOverrideResponse]
-	clearConditionOverride     *connect.Client[v1.ClearConditionOverrideRequest, v1.ClearConditionOverrideResponse]
-	clearAllConditionOverrides *connect.Client[v1.ClearAllConditionOverridesRequest, v1.ClearAllConditionOverridesResponse]
-	listConditionOverrides     *connect.Client[v1.ListConditionOverridesRequest, v1.ListConditionOverridesResponse]
-}
-
-// ListFeatures calls pbflags.v1.FlagAdminService.ListFeatures.
-func (c *flagAdminServiceClient) ListFeatures(ctx context.Context, req *connect.Request[v1.ListFeaturesRequest]) (*connect.Response[v1.ListFeaturesResponse], error) {
-	return c.listFeatures.CallUnary(ctx, req)
-}
-
-// GetFlag calls pbflags.v1.FlagAdminService.GetFlag.
-func (c *flagAdminServiceClient) GetFlag(ctx context.Context, req *connect.Request[v1.GetFlagRequest]) (*connect.Response[v1.GetFlagResponse], error) {
-	return c.getFlag.CallUnary(ctx, req)
-}
-
-// UpdateFlagState calls pbflags.v1.FlagAdminService.UpdateFlagState.
-func (c *flagAdminServiceClient) UpdateFlagState(ctx context.Context, req *connect.Request[v1.UpdateFlagStateRequest]) (*connect.Response[v1.UpdateFlagStateResponse], error) {
-	return c.updateFlagState.CallUnary(ctx, req)
-}
-
-// SetFlagOverride calls pbflags.v1.FlagAdminService.SetFlagOverride.
-func (c *flagAdminServiceClient) SetFlagOverride(ctx context.Context, req *connect.Request[v1.SetFlagOverrideRequest]) (*connect.Response[v1.SetFlagOverrideResponse], error) {
-	return c.setFlagOverride.CallUnary(ctx, req)
-}
-
-// RemoveFlagOverride calls pbflags.v1.FlagAdminService.RemoveFlagOverride.
-func (c *flagAdminServiceClient) RemoveFlagOverride(ctx context.Context, req *connect.Request[v1.RemoveFlagOverrideRequest]) (*connect.Response[v1.RemoveFlagOverrideResponse], error) {
-	return c.removeFlagOverride.CallUnary(ctx, req)
-}
-
-// GetAuditLog calls pbflags.v1.FlagAdminService.GetAuditLog.
-func (c *flagAdminServiceClient) GetAuditLog(ctx context.Context, req *connect.Request[v1.GetAuditLogRequest]) (*connect.Response[v1.GetAuditLogResponse], error) {
-	return c.getAuditLog.CallUnary(ctx, req)
-}
-
-// ListLaunches calls pbflags.v1.FlagAdminService.ListLaunches.
-func (c *flagAdminServiceClient) ListLaunches(ctx context.Context, req *connect.Request[v1.ListLaunchesRequest]) (*connect.Response[v1.ListLaunchesResponse], error) {
-	return c.listLaunches.CallUnary(ctx, req)
-}
-
-// GetLaunch calls pbflags.v1.FlagAdminService.GetLaunch.
-func (c *flagAdminServiceClient) GetLaunch(ctx context.Context, req *connect.Request[v1.GetLaunchRequest]) (*connect.Response[v1.GetLaunchResponse], error) {
-	return c.getLaunch.CallUnary(ctx, req)
-}
-
-// UpdateLaunchRamp calls pbflags.v1.FlagAdminService.UpdateLaunchRamp.
-func (c *flagAdminServiceClient) UpdateLaunchRamp(ctx context.Context, req *connect.Request[v1.UpdateLaunchRampRequest]) (*connect.Response[v1.UpdateLaunchRampResponse], error) {
-	return c.updateLaunchRamp.CallUnary(ctx, req)
-}
-
-// UpdateLaunchStatus calls pbflags.v1.FlagAdminService.UpdateLaunchStatus.
-func (c *flagAdminServiceClient) UpdateLaunchStatus(ctx context.Context, req *connect.Request[v1.UpdateLaunchStatusRequest]) (*connect.Response[v1.UpdateLaunchStatusResponse], error) {
-	return c.updateLaunchStatus.CallUnary(ctx, req)
-}
-
-// KillLaunch calls pbflags.v1.FlagAdminService.KillLaunch.
-func (c *flagAdminServiceClient) KillLaunch(ctx context.Context, req *connect.Request[v1.KillLaunchRequest]) (*connect.Response[v1.KillLaunchResponse], error) {
-	return c.killLaunch.CallUnary(ctx, req)
-}
-
-// UnkillLaunch calls pbflags.v1.FlagAdminService.UnkillLaunch.
-func (c *flagAdminServiceClient) UnkillLaunch(ctx context.Context, req *connect.Request[v1.UnkillLaunchRequest]) (*connect.Response[v1.UnkillLaunchResponse], error) {
-	return c.unkillLaunch.CallUnary(ctx, req)
-}
-
-// AcquireSyncLock calls pbflags.v1.FlagAdminService.AcquireSyncLock.
-func (c *flagAdminServiceClient) AcquireSyncLock(ctx context.Context, req *connect.Request[v1.AcquireSyncLockRequest]) (*connect.Response[v1.AcquireSyncLockResponse], error) {
-	return c.acquireSyncLock.CallUnary(ctx, req)
-}
-
-// ReleaseSyncLock calls pbflags.v1.FlagAdminService.ReleaseSyncLock.
-func (c *flagAdminServiceClient) ReleaseSyncLock(ctx context.Context, req *connect.Request[v1.ReleaseSyncLockRequest]) (*connect.Response[v1.ReleaseSyncLockResponse], error) {
-	return c.releaseSyncLock.CallUnary(ctx, req)
-}
-
-// GetSyncLock calls pbflags.v1.FlagAdminService.GetSyncLock.
-func (c *flagAdminServiceClient) GetSyncLock(ctx context.Context, req *connect.Request[v1.GetSyncLockRequest]) (*connect.Response[v1.GetSyncLockResponse], error) {
-	return c.getSyncLock.CallUnary(ctx, req)
-}
-
-// SetConditionOverride calls pbflags.v1.FlagAdminService.SetConditionOverride.
-func (c *flagAdminServiceClient) SetConditionOverride(ctx context.Context, req *connect.Request[v1.SetConditionOverrideRequest]) (*connect.Response[v1.SetConditionOverrideResponse], error) {
-	return c.setConditionOverride.CallUnary(ctx, req)
-}
-
-// ClearConditionOverride calls pbflags.v1.FlagAdminService.ClearConditionOverride.
-func (c *flagAdminServiceClient) ClearConditionOverride(ctx context.Context, req *connect.Request[v1.ClearConditionOverrideRequest]) (*connect.Response[v1.ClearConditionOverrideResponse], error) {
-	return c.clearConditionOverride.CallUnary(ctx, req)
-}
-
-// ClearAllConditionOverrides calls pbflags.v1.FlagAdminService.ClearAllConditionOverrides.
-func (c *flagAdminServiceClient) ClearAllConditionOverrides(ctx context.Context, req *connect.Request[v1.ClearAllConditionOverridesRequest]) (*connect.Response[v1.ClearAllConditionOverridesResponse], error) {
-	return c.clearAllConditionOverrides.CallUnary(ctx, req)
-}
-
-// ListConditionOverrides calls pbflags.v1.FlagAdminService.ListConditionOverrides.
-func (c *flagAdminServiceClient) ListConditionOverrides(ctx context.Context, req *connect.Request[v1.ListConditionOverridesRequest]) (*connect.Response[v1.ListConditionOverridesResponse], error) {
-	return c.listConditionOverrides.CallUnary(ctx, req)
+// NewFlagAdminServiceClient constructs a client for the pbflags.v1.FlagAdminService service.
+// Multiple service clients may share a single connect.Client.
+func NewFlagAdminServiceClient(client *connect.Client) FlagAdminServiceClient {
+	return &flagAdminServiceClient{client: client}
 }
 
 // FlagAdminServiceHandler is an implementation of the pbflags.v1.FlagAdminService service.
 type FlagAdminServiceHandler interface {
-	ListFeatures(context.Context, *connect.Request[v1.ListFeaturesRequest]) (*connect.Response[v1.ListFeaturesResponse], error)
-	GetFlag(context.Context, *connect.Request[v1.GetFlagRequest]) (*connect.Response[v1.GetFlagResponse], error)
-	UpdateFlagState(context.Context, *connect.Request[v1.UpdateFlagStateRequest]) (*connect.Response[v1.UpdateFlagStateResponse], error)
-	SetFlagOverride(context.Context, *connect.Request[v1.SetFlagOverrideRequest]) (*connect.Response[v1.SetFlagOverrideResponse], error)
-	RemoveFlagOverride(context.Context, *connect.Request[v1.RemoveFlagOverrideRequest]) (*connect.Response[v1.RemoveFlagOverrideResponse], error)
-	GetAuditLog(context.Context, *connect.Request[v1.GetAuditLogRequest]) (*connect.Response[v1.GetAuditLogResponse], error)
+	ListFeatures(context.Context, *v1.ListFeaturesRequest) (*v1.ListFeaturesResponse, error)
+	GetFlag(context.Context, *v1.GetFlagRequest) (*v1.GetFlagResponse, error)
+	UpdateFlagState(context.Context, *v1.UpdateFlagStateRequest) (*v1.UpdateFlagStateResponse, error)
+	SetFlagOverride(context.Context, *v1.SetFlagOverrideRequest) (*v1.SetFlagOverrideResponse, error)
+	RemoveFlagOverride(context.Context, *v1.RemoveFlagOverrideRequest) (*v1.RemoveFlagOverrideResponse, error)
+	GetAuditLog(context.Context, *v1.GetAuditLogRequest) (*v1.GetAuditLogResponse, error)
 	// Launch lifecycle RPCs.
-	ListLaunches(context.Context, *connect.Request[v1.ListLaunchesRequest]) (*connect.Response[v1.ListLaunchesResponse], error)
-	GetLaunch(context.Context, *connect.Request[v1.GetLaunchRequest]) (*connect.Response[v1.GetLaunchResponse], error)
-	UpdateLaunchRamp(context.Context, *connect.Request[v1.UpdateLaunchRampRequest]) (*connect.Response[v1.UpdateLaunchRampResponse], error)
-	UpdateLaunchStatus(context.Context, *connect.Request[v1.UpdateLaunchStatusRequest]) (*connect.Response[v1.UpdateLaunchStatusResponse], error)
-	KillLaunch(context.Context, *connect.Request[v1.KillLaunchRequest]) (*connect.Response[v1.KillLaunchResponse], error)
-	UnkillLaunch(context.Context, *connect.Request[v1.UnkillLaunchRequest]) (*connect.Response[v1.UnkillLaunchResponse], error)
+	ListLaunches(context.Context, *v1.ListLaunchesRequest) (*v1.ListLaunchesResponse, error)
+	GetLaunch(context.Context, *v1.GetLaunchRequest) (*v1.GetLaunchResponse, error)
+	UpdateLaunchRamp(context.Context, *v1.UpdateLaunchRampRequest) (*v1.UpdateLaunchRampResponse, error)
+	UpdateLaunchStatus(context.Context, *v1.UpdateLaunchStatusRequest) (*v1.UpdateLaunchStatusResponse, error)
+	KillLaunch(context.Context, *v1.KillLaunchRequest) (*v1.KillLaunchResponse, error)
+	UnkillLaunch(context.Context, *v1.UnkillLaunchRequest) (*v1.UnkillLaunchResponse, error)
 	// Global config-sync lock RPCs.
-	AcquireSyncLock(context.Context, *connect.Request[v1.AcquireSyncLockRequest]) (*connect.Response[v1.AcquireSyncLockResponse], error)
-	ReleaseSyncLock(context.Context, *connect.Request[v1.ReleaseSyncLockRequest]) (*connect.Response[v1.ReleaseSyncLockResponse], error)
-	GetSyncLock(context.Context, *connect.Request[v1.GetSyncLockRequest]) (*connect.Response[v1.GetSyncLockResponse], error)
+	AcquireSyncLock(context.Context, *v1.AcquireSyncLockRequest) (*v1.AcquireSyncLockResponse, error)
+	ReleaseSyncLock(context.Context, *v1.ReleaseSyncLockRequest) (*v1.ReleaseSyncLockResponse, error)
+	GetSyncLock(context.Context, *v1.GetSyncLockRequest) (*v1.GetSyncLockResponse, error)
 	// Per-condition value override RPCs.
-	SetConditionOverride(context.Context, *connect.Request[v1.SetConditionOverrideRequest]) (*connect.Response[v1.SetConditionOverrideResponse], error)
-	ClearConditionOverride(context.Context, *connect.Request[v1.ClearConditionOverrideRequest]) (*connect.Response[v1.ClearConditionOverrideResponse], error)
-	ClearAllConditionOverrides(context.Context, *connect.Request[v1.ClearAllConditionOverridesRequest]) (*connect.Response[v1.ClearAllConditionOverridesResponse], error)
-	ListConditionOverrides(context.Context, *connect.Request[v1.ListConditionOverridesRequest]) (*connect.Response[v1.ListConditionOverridesResponse], error)
+	SetConditionOverride(context.Context, *v1.SetConditionOverrideRequest) (*v1.SetConditionOverrideResponse, error)
+	ClearConditionOverride(context.Context, *v1.ClearConditionOverrideRequest) (*v1.ClearConditionOverrideResponse, error)
+	ClearAllConditionOverrides(context.Context, *v1.ClearAllConditionOverridesRequest) (*v1.ClearAllConditionOverridesResponse, error)
+	ListConditionOverrides(context.Context, *v1.ListConditionOverridesRequest) (*v1.ListConditionOverridesResponse, error)
 }
 
-// NewFlagAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
-// path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewFlagAdminServiceHandler(svc FlagAdminServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	flagAdminServiceMethods := v1.File_pbflags_v1_admin_proto.Services().ByName("FlagAdminService").Methods()
-	flagAdminServiceListFeaturesHandler := connect.NewUnaryHandler(
-		FlagAdminServiceListFeaturesProcedure,
-		svc.ListFeatures,
-		connect.WithSchema(flagAdminServiceMethods.ByName("ListFeatures")),
-		connect.WithHandlerOptions(opts...),
+// RegisterFlagAdminServiceHandler registers svc as the pbflags.v1.FlagAdminService implementation
+// on server.
+func RegisterFlagAdminServiceHandler(server *connect.Server, svc FlagAdminServiceHandler) {
+	adapter := flagAdminServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: flagAdminServiceListFeaturesSpec(), Handler: adapter.listFeatures},
+		connect.Method{Spec: flagAdminServiceGetFlagSpec(), Handler: adapter.getFlag},
+		connect.Method{Spec: flagAdminServiceUpdateFlagStateSpec(), Handler: adapter.updateFlagState},
+		connect.Method{Spec: flagAdminServiceSetFlagOverrideSpec(), Handler: adapter.setFlagOverride},
+		connect.Method{Spec: flagAdminServiceRemoveFlagOverrideSpec(), Handler: adapter.removeFlagOverride},
+		connect.Method{Spec: flagAdminServiceGetAuditLogSpec(), Handler: adapter.getAuditLog},
+		connect.Method{Spec: flagAdminServiceListLaunchesSpec(), Handler: adapter.listLaunches},
+		connect.Method{Spec: flagAdminServiceGetLaunchSpec(), Handler: adapter.getLaunch},
+		connect.Method{Spec: flagAdminServiceUpdateLaunchRampSpec(), Handler: adapter.updateLaunchRamp},
+		connect.Method{Spec: flagAdminServiceUpdateLaunchStatusSpec(), Handler: adapter.updateLaunchStatus},
+		connect.Method{Spec: flagAdminServiceKillLaunchSpec(), Handler: adapter.killLaunch},
+		connect.Method{Spec: flagAdminServiceUnkillLaunchSpec(), Handler: adapter.unkillLaunch},
+		connect.Method{Spec: flagAdminServiceAcquireSyncLockSpec(), Handler: adapter.acquireSyncLock},
+		connect.Method{Spec: flagAdminServiceReleaseSyncLockSpec(), Handler: adapter.releaseSyncLock},
+		connect.Method{Spec: flagAdminServiceGetSyncLockSpec(), Handler: adapter.getSyncLock},
+		connect.Method{Spec: flagAdminServiceSetConditionOverrideSpec(), Handler: adapter.setConditionOverride},
+		connect.Method{Spec: flagAdminServiceClearConditionOverrideSpec(), Handler: adapter.clearConditionOverride},
+		connect.Method{Spec: flagAdminServiceClearAllConditionOverridesSpec(), Handler: adapter.clearAllConditionOverrides},
+		connect.Method{Spec: flagAdminServiceListConditionOverridesSpec(), Handler: adapter.listConditionOverrides},
 	)
-	flagAdminServiceGetFlagHandler := connect.NewUnaryHandler(
-		FlagAdminServiceGetFlagProcedure,
-		svc.GetFlag,
-		connect.WithSchema(flagAdminServiceMethods.ByName("GetFlag")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceUpdateFlagStateHandler := connect.NewUnaryHandler(
-		FlagAdminServiceUpdateFlagStateProcedure,
-		svc.UpdateFlagState,
-		connect.WithSchema(flagAdminServiceMethods.ByName("UpdateFlagState")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceSetFlagOverrideHandler := connect.NewUnaryHandler(
-		FlagAdminServiceSetFlagOverrideProcedure,
-		svc.SetFlagOverride,
-		connect.WithSchema(flagAdminServiceMethods.ByName("SetFlagOverride")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceRemoveFlagOverrideHandler := connect.NewUnaryHandler(
-		FlagAdminServiceRemoveFlagOverrideProcedure,
-		svc.RemoveFlagOverride,
-		connect.WithSchema(flagAdminServiceMethods.ByName("RemoveFlagOverride")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceGetAuditLogHandler := connect.NewUnaryHandler(
-		FlagAdminServiceGetAuditLogProcedure,
-		svc.GetAuditLog,
-		connect.WithSchema(flagAdminServiceMethods.ByName("GetAuditLog")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceListLaunchesHandler := connect.NewUnaryHandler(
-		FlagAdminServiceListLaunchesProcedure,
-		svc.ListLaunches,
-		connect.WithSchema(flagAdminServiceMethods.ByName("ListLaunches")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceGetLaunchHandler := connect.NewUnaryHandler(
-		FlagAdminServiceGetLaunchProcedure,
-		svc.GetLaunch,
-		connect.WithSchema(flagAdminServiceMethods.ByName("GetLaunch")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceUpdateLaunchRampHandler := connect.NewUnaryHandler(
-		FlagAdminServiceUpdateLaunchRampProcedure,
-		svc.UpdateLaunchRamp,
-		connect.WithSchema(flagAdminServiceMethods.ByName("UpdateLaunchRamp")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceUpdateLaunchStatusHandler := connect.NewUnaryHandler(
-		FlagAdminServiceUpdateLaunchStatusProcedure,
-		svc.UpdateLaunchStatus,
-		connect.WithSchema(flagAdminServiceMethods.ByName("UpdateLaunchStatus")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceKillLaunchHandler := connect.NewUnaryHandler(
-		FlagAdminServiceKillLaunchProcedure,
-		svc.KillLaunch,
-		connect.WithSchema(flagAdminServiceMethods.ByName("KillLaunch")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceUnkillLaunchHandler := connect.NewUnaryHandler(
-		FlagAdminServiceUnkillLaunchProcedure,
-		svc.UnkillLaunch,
-		connect.WithSchema(flagAdminServiceMethods.ByName("UnkillLaunch")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceAcquireSyncLockHandler := connect.NewUnaryHandler(
-		FlagAdminServiceAcquireSyncLockProcedure,
-		svc.AcquireSyncLock,
-		connect.WithSchema(flagAdminServiceMethods.ByName("AcquireSyncLock")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceReleaseSyncLockHandler := connect.NewUnaryHandler(
-		FlagAdminServiceReleaseSyncLockProcedure,
-		svc.ReleaseSyncLock,
-		connect.WithSchema(flagAdminServiceMethods.ByName("ReleaseSyncLock")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceGetSyncLockHandler := connect.NewUnaryHandler(
-		FlagAdminServiceGetSyncLockProcedure,
-		svc.GetSyncLock,
-		connect.WithSchema(flagAdminServiceMethods.ByName("GetSyncLock")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceSetConditionOverrideHandler := connect.NewUnaryHandler(
-		FlagAdminServiceSetConditionOverrideProcedure,
-		svc.SetConditionOverride,
-		connect.WithSchema(flagAdminServiceMethods.ByName("SetConditionOverride")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceClearConditionOverrideHandler := connect.NewUnaryHandler(
-		FlagAdminServiceClearConditionOverrideProcedure,
-		svc.ClearConditionOverride,
-		connect.WithSchema(flagAdminServiceMethods.ByName("ClearConditionOverride")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceClearAllConditionOverridesHandler := connect.NewUnaryHandler(
-		FlagAdminServiceClearAllConditionOverridesProcedure,
-		svc.ClearAllConditionOverrides,
-		connect.WithSchema(flagAdminServiceMethods.ByName("ClearAllConditionOverrides")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagAdminServiceListConditionOverridesHandler := connect.NewUnaryHandler(
-		FlagAdminServiceListConditionOverridesProcedure,
-		svc.ListConditionOverrides,
-		connect.WithSchema(flagAdminServiceMethods.ByName("ListConditionOverrides")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/pbflags.v1.FlagAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case FlagAdminServiceListFeaturesProcedure:
-			flagAdminServiceListFeaturesHandler.ServeHTTP(w, r)
-		case FlagAdminServiceGetFlagProcedure:
-			flagAdminServiceGetFlagHandler.ServeHTTP(w, r)
-		case FlagAdminServiceUpdateFlagStateProcedure:
-			flagAdminServiceUpdateFlagStateHandler.ServeHTTP(w, r)
-		case FlagAdminServiceSetFlagOverrideProcedure:
-			flagAdminServiceSetFlagOverrideHandler.ServeHTTP(w, r)
-		case FlagAdminServiceRemoveFlagOverrideProcedure:
-			flagAdminServiceRemoveFlagOverrideHandler.ServeHTTP(w, r)
-		case FlagAdminServiceGetAuditLogProcedure:
-			flagAdminServiceGetAuditLogHandler.ServeHTTP(w, r)
-		case FlagAdminServiceListLaunchesProcedure:
-			flagAdminServiceListLaunchesHandler.ServeHTTP(w, r)
-		case FlagAdminServiceGetLaunchProcedure:
-			flagAdminServiceGetLaunchHandler.ServeHTTP(w, r)
-		case FlagAdminServiceUpdateLaunchRampProcedure:
-			flagAdminServiceUpdateLaunchRampHandler.ServeHTTP(w, r)
-		case FlagAdminServiceUpdateLaunchStatusProcedure:
-			flagAdminServiceUpdateLaunchStatusHandler.ServeHTTP(w, r)
-		case FlagAdminServiceKillLaunchProcedure:
-			flagAdminServiceKillLaunchHandler.ServeHTTP(w, r)
-		case FlagAdminServiceUnkillLaunchProcedure:
-			flagAdminServiceUnkillLaunchHandler.ServeHTTP(w, r)
-		case FlagAdminServiceAcquireSyncLockProcedure:
-			flagAdminServiceAcquireSyncLockHandler.ServeHTTP(w, r)
-		case FlagAdminServiceReleaseSyncLockProcedure:
-			flagAdminServiceReleaseSyncLockHandler.ServeHTTP(w, r)
-		case FlagAdminServiceGetSyncLockProcedure:
-			flagAdminServiceGetSyncLockHandler.ServeHTTP(w, r)
-		case FlagAdminServiceSetConditionOverrideProcedure:
-			flagAdminServiceSetConditionOverrideHandler.ServeHTTP(w, r)
-		case FlagAdminServiceClearConditionOverrideProcedure:
-			flagAdminServiceClearConditionOverrideHandler.ServeHTTP(w, r)
-		case FlagAdminServiceClearAllConditionOverridesProcedure:
-			flagAdminServiceClearAllConditionOverridesHandler.ServeHTTP(w, r)
-		case FlagAdminServiceListConditionOverridesProcedure:
-			flagAdminServiceListConditionOverridesHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedFlagAdminServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedFlagAdminServiceHandler struct{}
 
-func (UnimplementedFlagAdminServiceHandler) ListFeatures(context.Context, *connect.Request[v1.ListFeaturesRequest]) (*connect.Response[v1.ListFeaturesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.ListFeatures is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) ListFeatures(context.Context, *v1.ListFeaturesRequest) (*v1.ListFeaturesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.ListFeatures is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) GetFlag(context.Context, *connect.Request[v1.GetFlagRequest]) (*connect.Response[v1.GetFlagResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.GetFlag is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) GetFlag(context.Context, *v1.GetFlagRequest) (*v1.GetFlagResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.GetFlag is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) UpdateFlagState(context.Context, *connect.Request[v1.UpdateFlagStateRequest]) (*connect.Response[v1.UpdateFlagStateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.UpdateFlagState is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) UpdateFlagState(context.Context, *v1.UpdateFlagStateRequest) (*v1.UpdateFlagStateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.UpdateFlagState is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) SetFlagOverride(context.Context, *connect.Request[v1.SetFlagOverrideRequest]) (*connect.Response[v1.SetFlagOverrideResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.SetFlagOverride is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) SetFlagOverride(context.Context, *v1.SetFlagOverrideRequest) (*v1.SetFlagOverrideResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.SetFlagOverride is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) RemoveFlagOverride(context.Context, *connect.Request[v1.RemoveFlagOverrideRequest]) (*connect.Response[v1.RemoveFlagOverrideResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.RemoveFlagOverride is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) RemoveFlagOverride(context.Context, *v1.RemoveFlagOverrideRequest) (*v1.RemoveFlagOverrideResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.RemoveFlagOverride is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) GetAuditLog(context.Context, *connect.Request[v1.GetAuditLogRequest]) (*connect.Response[v1.GetAuditLogResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.GetAuditLog is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) GetAuditLog(context.Context, *v1.GetAuditLogRequest) (*v1.GetAuditLogResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.GetAuditLog is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) ListLaunches(context.Context, *connect.Request[v1.ListLaunchesRequest]) (*connect.Response[v1.ListLaunchesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.ListLaunches is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) ListLaunches(context.Context, *v1.ListLaunchesRequest) (*v1.ListLaunchesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.ListLaunches is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) GetLaunch(context.Context, *connect.Request[v1.GetLaunchRequest]) (*connect.Response[v1.GetLaunchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.GetLaunch is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) GetLaunch(context.Context, *v1.GetLaunchRequest) (*v1.GetLaunchResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.GetLaunch is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) UpdateLaunchRamp(context.Context, *connect.Request[v1.UpdateLaunchRampRequest]) (*connect.Response[v1.UpdateLaunchRampResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.UpdateLaunchRamp is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) UpdateLaunchRamp(context.Context, *v1.UpdateLaunchRampRequest) (*v1.UpdateLaunchRampResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.UpdateLaunchRamp is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) UpdateLaunchStatus(context.Context, *connect.Request[v1.UpdateLaunchStatusRequest]) (*connect.Response[v1.UpdateLaunchStatusResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.UpdateLaunchStatus is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) UpdateLaunchStatus(context.Context, *v1.UpdateLaunchStatusRequest) (*v1.UpdateLaunchStatusResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.UpdateLaunchStatus is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) KillLaunch(context.Context, *connect.Request[v1.KillLaunchRequest]) (*connect.Response[v1.KillLaunchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.KillLaunch is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) KillLaunch(context.Context, *v1.KillLaunchRequest) (*v1.KillLaunchResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.KillLaunch is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) UnkillLaunch(context.Context, *connect.Request[v1.UnkillLaunchRequest]) (*connect.Response[v1.UnkillLaunchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.UnkillLaunch is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) UnkillLaunch(context.Context, *v1.UnkillLaunchRequest) (*v1.UnkillLaunchResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.UnkillLaunch is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) AcquireSyncLock(context.Context, *connect.Request[v1.AcquireSyncLockRequest]) (*connect.Response[v1.AcquireSyncLockResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.AcquireSyncLock is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) AcquireSyncLock(context.Context, *v1.AcquireSyncLockRequest) (*v1.AcquireSyncLockResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.AcquireSyncLock is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) ReleaseSyncLock(context.Context, *connect.Request[v1.ReleaseSyncLockRequest]) (*connect.Response[v1.ReleaseSyncLockResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.ReleaseSyncLock is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) ReleaseSyncLock(context.Context, *v1.ReleaseSyncLockRequest) (*v1.ReleaseSyncLockResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.ReleaseSyncLock is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) GetSyncLock(context.Context, *connect.Request[v1.GetSyncLockRequest]) (*connect.Response[v1.GetSyncLockResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.GetSyncLock is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) GetSyncLock(context.Context, *v1.GetSyncLockRequest) (*v1.GetSyncLockResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.GetSyncLock is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) SetConditionOverride(context.Context, *connect.Request[v1.SetConditionOverrideRequest]) (*connect.Response[v1.SetConditionOverrideResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.SetConditionOverride is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) SetConditionOverride(context.Context, *v1.SetConditionOverrideRequest) (*v1.SetConditionOverrideResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.SetConditionOverride is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) ClearConditionOverride(context.Context, *connect.Request[v1.ClearConditionOverrideRequest]) (*connect.Response[v1.ClearConditionOverrideResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.ClearConditionOverride is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) ClearConditionOverride(context.Context, *v1.ClearConditionOverrideRequest) (*v1.ClearConditionOverrideResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.ClearConditionOverride is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) ClearAllConditionOverrides(context.Context, *connect.Request[v1.ClearAllConditionOverridesRequest]) (*connect.Response[v1.ClearAllConditionOverridesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.ClearAllConditionOverrides is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) ClearAllConditionOverrides(context.Context, *v1.ClearAllConditionOverridesRequest) (*v1.ClearAllConditionOverridesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.ClearAllConditionOverrides is not implemented")
 }
 
-func (UnimplementedFlagAdminServiceHandler) ListConditionOverrides(context.Context, *connect.Request[v1.ListConditionOverridesRequest]) (*connect.Response[v1.ListConditionOverridesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagAdminService.ListConditionOverrides is not implemented"))
+func (UnimplementedFlagAdminServiceHandler) ListConditionOverrides(context.Context, *v1.ListConditionOverridesRequest) (*v1.ListConditionOverridesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagAdminService.ListConditionOverrides is not implemented")
+}
+
+type flagAdminServiceClient struct {
+	client *connect.Client
+}
+
+func (c *flagAdminServiceClient) ListFeatures(ctx context.Context, req *v1.ListFeaturesRequest) (*v1.ListFeaturesResponse, error) {
+	var res v1.ListFeaturesResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceListFeaturesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) GetFlag(ctx context.Context, req *v1.GetFlagRequest) (*v1.GetFlagResponse, error) {
+	var res v1.GetFlagResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceGetFlagSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) UpdateFlagState(ctx context.Context, req *v1.UpdateFlagStateRequest) (*v1.UpdateFlagStateResponse, error) {
+	var res v1.UpdateFlagStateResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceUpdateFlagStateSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) SetFlagOverride(ctx context.Context, req *v1.SetFlagOverrideRequest) (*v1.SetFlagOverrideResponse, error) {
+	var res v1.SetFlagOverrideResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceSetFlagOverrideSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) RemoveFlagOverride(ctx context.Context, req *v1.RemoveFlagOverrideRequest) (*v1.RemoveFlagOverrideResponse, error) {
+	var res v1.RemoveFlagOverrideResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceRemoveFlagOverrideSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) GetAuditLog(ctx context.Context, req *v1.GetAuditLogRequest) (*v1.GetAuditLogResponse, error) {
+	var res v1.GetAuditLogResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceGetAuditLogSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) ListLaunches(ctx context.Context, req *v1.ListLaunchesRequest) (*v1.ListLaunchesResponse, error) {
+	var res v1.ListLaunchesResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceListLaunchesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) GetLaunch(ctx context.Context, req *v1.GetLaunchRequest) (*v1.GetLaunchResponse, error) {
+	var res v1.GetLaunchResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceGetLaunchSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) UpdateLaunchRamp(ctx context.Context, req *v1.UpdateLaunchRampRequest) (*v1.UpdateLaunchRampResponse, error) {
+	var res v1.UpdateLaunchRampResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceUpdateLaunchRampSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) UpdateLaunchStatus(ctx context.Context, req *v1.UpdateLaunchStatusRequest) (*v1.UpdateLaunchStatusResponse, error) {
+	var res v1.UpdateLaunchStatusResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceUpdateLaunchStatusSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) KillLaunch(ctx context.Context, req *v1.KillLaunchRequest) (*v1.KillLaunchResponse, error) {
+	var res v1.KillLaunchResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceKillLaunchSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) UnkillLaunch(ctx context.Context, req *v1.UnkillLaunchRequest) (*v1.UnkillLaunchResponse, error) {
+	var res v1.UnkillLaunchResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceUnkillLaunchSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) AcquireSyncLock(ctx context.Context, req *v1.AcquireSyncLockRequest) (*v1.AcquireSyncLockResponse, error) {
+	var res v1.AcquireSyncLockResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceAcquireSyncLockSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) ReleaseSyncLock(ctx context.Context, req *v1.ReleaseSyncLockRequest) (*v1.ReleaseSyncLockResponse, error) {
+	var res v1.ReleaseSyncLockResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceReleaseSyncLockSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) GetSyncLock(ctx context.Context, req *v1.GetSyncLockRequest) (*v1.GetSyncLockResponse, error) {
+	var res v1.GetSyncLockResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceGetSyncLockSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) SetConditionOverride(ctx context.Context, req *v1.SetConditionOverrideRequest) (*v1.SetConditionOverrideResponse, error) {
+	var res v1.SetConditionOverrideResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceSetConditionOverrideSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) ClearConditionOverride(ctx context.Context, req *v1.ClearConditionOverrideRequest) (*v1.ClearConditionOverrideResponse, error) {
+	var res v1.ClearConditionOverrideResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceClearConditionOverrideSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) ClearAllConditionOverrides(ctx context.Context, req *v1.ClearAllConditionOverridesRequest) (*v1.ClearAllConditionOverridesResponse, error) {
+	var res v1.ClearAllConditionOverridesResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceClearAllConditionOverridesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagAdminServiceClient) ListConditionOverrides(ctx context.Context, req *v1.ListConditionOverridesRequest) (*v1.ListConditionOverridesResponse, error) {
+	var res v1.ListConditionOverridesResponse
+	if err := c.client.CallUnary(ctx, flagAdminServiceListConditionOverridesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type flagAdminServiceHandler struct{ svc FlagAdminServiceHandler }
+
+func (h flagAdminServiceHandler) listFeatures(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListFeaturesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListFeatures(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) getFlag(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetFlagRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetFlag(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) updateFlagState(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateFlagStateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateFlagState(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) setFlagOverride(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetFlagOverrideRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetFlagOverride(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) removeFlagOverride(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RemoveFlagOverrideRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RemoveFlagOverride(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) getAuditLog(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetAuditLogRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetAuditLog(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) listLaunches(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListLaunchesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListLaunches(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) getLaunch(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetLaunchRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetLaunch(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) updateLaunchRamp(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateLaunchRampRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateLaunchRamp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) updateLaunchStatus(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateLaunchStatusRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateLaunchStatus(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) killLaunch(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.KillLaunchRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.KillLaunch(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) unkillLaunch(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UnkillLaunchRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UnkillLaunch(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) acquireSyncLock(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AcquireSyncLockRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AcquireSyncLock(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) releaseSyncLock(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReleaseSyncLockRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReleaseSyncLock(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) getSyncLock(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSyncLockRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSyncLock(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) setConditionOverride(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetConditionOverrideRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetConditionOverride(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) clearConditionOverride(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ClearConditionOverrideRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ClearConditionOverride(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) clearAllConditionOverrides(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ClearAllConditionOverridesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ClearAllConditionOverrides(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagAdminServiceHandler) listConditionOverrides(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListConditionOverridesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListConditionOverrides(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

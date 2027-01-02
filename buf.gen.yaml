@@ -5,8 +5,9 @@ plugins:
     out: gen
     opt:
       - paths=source_relative
-  # Go Connect RPC generation.
-  - local: protoc-gen-connect-go
+  # Go Connect RPC generation. Runs from go.mod, so the generator always
+  # matches the library version.
+  - local: [go, tool, protoc-gen-connect-go]
     out: gen
     opt:
       - paths=source_relative

@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 
 	pbflagsv1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
 	"github.com/SpotlightGOV/pbflags/internal/adminclient"
@@ -43,16 +43,16 @@ func runLock(args []string) {
 	ctx := context.Background()
 
 	if *status {
-		resp, err := client.GetSyncLock(ctx, connect.NewRequest(&pbflagsv1.GetSyncLockRequest{}))
+		resp, err := client.GetSyncLock(ctx, &pbflagsv1.GetSyncLockRequest{})
 		if err != nil {
 			emitError(*jsonOut, fmt.Errorf("get sync lock: %w", err))
 			os.Exit(1)
 		}
 		if *jsonOut {
-			printJSON(resp.Msg)
+			printJSON(resp)
 			return
 		}
-		printLockStatus(resp.Msg)
+		printLockStatus(resp)
 		return
 	}
 
@@ -61,9 +61,9 @@ func runLock(args []string) {
 		os.Exit(1)
 	}
 
-	resp, err := client.AcquireSyncLock(ctx, connect.NewRequest(&pbflagsv1.AcquireSyncLockRequest{
+	resp, err := client.AcquireSyncLock(ctx, &pbflagsv1.AcquireSyncLockRequest{
 		Reason: *reason,
-	}))
+	})
 	if err != nil {
 		// On FailedPrecondition (already locked), prefer to surface the
 		// current holder so the operator can see who/why. In --json mode
@@ -72,13 +72,13 @@ func runLock(args []string) {
 		// match all other failure paths — the caller can disambiguate
 		// "already locked" from the response shape (held=true).
 		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
-			cur, getErr := client.GetSyncLock(ctx, connect.NewRequest(&pbflagsv1.GetSyncLockRequest{}))
-			if getErr == nil && cur.Msg.GetHeld() {
+			cur, getErr := client.GetSyncLock(ctx, &pbflagsv1.GetSyncLockRequest{})
+			if getErr == nil && cur.GetHeld() {
 				if *jsonOut {
-					printJSON(cur.Msg)
+					printJSON(cur)
 				} else {
 					fmt.Fprintln(os.Stderr, "Sync is already locked.")
-					printLockStatus(cur.Msg)
+					printLockStatus(cur)
 				}
 				os.Exit(1)
 			}
@@ -88,13 +88,13 @@ func runLock(args []string) {
 	}
 
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 
 	since := ""
-	if resp.Msg.GetHeldSince() != nil {
-		since = resp.Msg.GetHeldSince().AsTime().Local().Format(time.DateTime)
+	if resp.GetHeldSince() != nil {
+		since = resp.GetHeldSince().AsTime().Local().Format(time.DateTime)
 	}
 	fmt.Println("Sync locked.")
 	if since != "" {
@@ -130,9 +130,9 @@ func runUnlock(args []string) {
 	}
 	ctx := context.Background()
 
-	resp, err := client.ReleaseSyncLock(ctx, connect.NewRequest(&pbflagsv1.ReleaseSyncLockRequest{
+	resp, err := client.ReleaseSyncLock(ctx, &pbflagsv1.ReleaseSyncLockRequest{
 		Reason: *reason,
-	}))
+	})
 	if err != nil {
 		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
 			emitError(*jsonOut, fmt.Errorf("sync is not locked"))
@@ -143,7 +143,7 @@ func runUnlock(args []string) {
 	}
 
 	if *jsonOut {
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 	fmt.Println("Sync unlocked.")

@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	pbflagsv1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
 	"github.com/SpotlightGOV/pbflags/gen/pbflags/v1/pbflagsv1connect"
 	"google.golang.org/protobuf/proto"
@@ -17,7 +18,10 @@ import (
 // (e.g., &examplepb.EvaluationContext{}). It is used as a prototype for creating
 // new context messages during evaluation.
 func Connect(httpClient *http.Client, url string, contextMsg proto.Message) Evaluator {
-	client := pbflagsv1connect.NewFlagEvaluatorServiceClient(httpClient, url)
+	// No limit on response size: the evaluator is trusted, and a bulk response
+	// grows with the number of flags.
+	transport := connecthttp.NewTransport(httpClient, url, connecthttp.WithReadMaxBytes(0))
+	client := pbflagsv1connect.NewFlagEvaluatorServiceClient(connect.NewClient(transport))
 	return &clientEvaluator{
 		client:     client,
 		contextMsg: contextMsg,
@@ -47,16 +51,16 @@ func (e *clientEvaluator) Evaluate(ctx context.Context, flagID string) (*Result,
 	if err != nil {
 		return nil, fmt.Errorf("pbflags.Evaluate(%q): building context: %w", flagID, err)
 	}
-	resp, err := e.client.Evaluate(ctx, connect.NewRequest(&pbflagsv1.EvaluateRequest{
+	resp, err := e.client.Evaluate(ctx, &pbflagsv1.EvaluateRequest{
 		FlagId:  flagID,
 		Context: anyCtx,
-	}))
+	})
 	if err != nil {
 		return nil, fmt.Errorf("pbflags.Evaluate(%q): %w", flagID, err)
 	}
 	return &Result{
-		Value:  resp.Msg.GetValue(),
-		Source: resp.Msg.GetSource(),
+		Value:  resp.GetValue(),
+		Source: resp.GetSource(),
 	}, nil
 }
 
@@ -65,15 +69,15 @@ func (e *clientEvaluator) BulkEvaluate(ctx context.Context, flagIDs []string) ([
 	if err != nil {
 		return nil, fmt.Errorf("pbflags.BulkEvaluate: building context: %w", err)
 	}
-	resp, err := e.client.BulkEvaluate(ctx, connect.NewRequest(&pbflagsv1.BulkEvaluateRequest{
+	resp, err := e.client.BulkEvaluate(ctx, &pbflagsv1.BulkEvaluateRequest{
 		FlagIds: flagIDs,
 		Context: anyCtx,
-	}))
+	})
 	if err != nil {
 		return nil, fmt.Errorf("pbflags.BulkEvaluate(%d flags): %w", len(flagIDs), err)
 	}
-	results := make([]*Result, len(resp.Msg.GetEvaluations()))
-	for i, eval := range resp.Msg.GetEvaluations() {
+	results := make([]*Result, len(resp.GetEvaluations()))
+	for i, eval := range resp.GetEvaluations() {
 		results[i] = &Result{
 			Value:  eval.GetValue(),
 			Source: eval.GetSource(),

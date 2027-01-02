@@ -10,8 +10,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"connectrpc.com/connect"
-
 	pbflagsv1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
 	"github.com/SpotlightGOV/pbflags/internal/adminclient"
 )
@@ -52,11 +50,11 @@ func runOverrides(args []string) {
 	}
 	ctx := context.Background()
 
-	resp, err := client.ListConditionOverrides(ctx, connect.NewRequest(&pbflagsv1.ListConditionOverridesRequest{
+	resp, err := client.ListConditionOverrides(ctx, &pbflagsv1.ListConditionOverridesRequest{
 		FlagId:        *flagFilter,
 		MinAgeSeconds: minAgeSec,
 		Actor:         *actor,
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("list overrides: %w", err))
 	}
@@ -65,11 +63,11 @@ func runOverrides(args []string) {
 		// Emit the raw proto so the JSON shape is stable / scriptable;
 		// the WAS column is a CLI render concern computed from per-flag
 		// GetFlag, not part of the wire response.
-		printJSON(resp.Msg)
+		printJSON(resp)
 		return
 	}
 
-	entries := resp.Msg.GetEntries()
+	entries := resp.GetEntries()
 	if len(entries) == 0 {
 		fmt.Println("No active overrides.")
 		return
@@ -85,14 +83,14 @@ func runOverrides(args []string) {
 		if _, ok := chains[fid]; ok {
 			continue
 		}
-		fr, fErr := client.GetFlag(ctx, connect.NewRequest(&pbflagsv1.GetFlagRequest{FlagId: fid}))
+		fr, fErr := client.GetFlag(ctx, &pbflagsv1.GetFlagRequest{FlagId: fid})
 		if fErr != nil {
 			// A missing or errored flag isn't fatal — render "?" for
 			// its WAS cells so the rest of the listing still appears.
 			chains[fid] = nil
 			continue
 		}
-		chains[fid] = fr.Msg.GetFlag()
+		chains[fid] = fr.GetFlag()
 	}
 
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)

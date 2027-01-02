@@ -8,8 +8,6 @@ import (
 	"context"
 	"sync"
 
-	"connectrpc.com/connect"
-
 	pbflagsv1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
 	"github.com/SpotlightGOV/pbflags/gen/pbflags/v1/pbflagsv1connect"
 )
@@ -100,18 +98,18 @@ func (e *InMemoryEvaluator) evaluate(flagID, entityID string) *pbflagsv1.Evaluat
 }
 
 // Evaluate implements FlagEvaluatorServiceHandler.
-func (e *InMemoryEvaluator) Evaluate(_ context.Context, req *connect.Request[pbflagsv1.EvaluateRequest]) (*connect.Response[pbflagsv1.EvaluateResponse], error) {
+func (e *InMemoryEvaluator) Evaluate(_ context.Context, req *pbflagsv1.EvaluateRequest) (*pbflagsv1.EvaluateResponse, error) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	return connect.NewResponse(e.evaluate(req.Msg.GetFlagId(), "")), nil
+	return e.evaluate(req.GetFlagId(), ""), nil
 }
 
 // BulkEvaluate implements FlagEvaluatorServiceHandler.
-func (e *InMemoryEvaluator) BulkEvaluate(_ context.Context, req *connect.Request[pbflagsv1.BulkEvaluateRequest]) (*connect.Response[pbflagsv1.BulkEvaluateResponse], error) {
+func (e *InMemoryEvaluator) BulkEvaluate(_ context.Context, req *pbflagsv1.BulkEvaluateRequest) (*pbflagsv1.BulkEvaluateResponse, error) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 
-	flagIDs := req.Msg.GetFlagIds()
+	flagIDs := req.GetFlagIds()
 	if len(flagIDs) == 0 {
 		// Empty = evaluate all known flags.
 		seen := make(map[string]struct{})
@@ -130,19 +128,19 @@ func (e *InMemoryEvaluator) BulkEvaluate(_ context.Context, req *connect.Request
 	for i, id := range flagIDs {
 		evals[i] = e.evaluate(id, "")
 	}
-	return connect.NewResponse(&pbflagsv1.BulkEvaluateResponse{Evaluations: evals}), nil
+	return &pbflagsv1.BulkEvaluateResponse{Evaluations: evals}, nil
 }
 
 // Health implements FlagEvaluatorServiceHandler.
-func (e *InMemoryEvaluator) Health(_ context.Context, _ *connect.Request[pbflagsv1.HealthRequest]) (*connect.Response[pbflagsv1.HealthResponse], error) {
+func (e *InMemoryEvaluator) Health(_ context.Context, _ *pbflagsv1.HealthRequest) (*pbflagsv1.HealthResponse, error) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 
 	count := int32(len(e.globals))
-	return connect.NewResponse(&pbflagsv1.HealthResponse{
+	return &pbflagsv1.HealthResponse{
 		Status:          e.status,
 		CachedFlagCount: count,
-	}), nil
+	}, nil
 }
 
 // --- Type-safe value constructors ---

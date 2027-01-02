@@ -53,7 +53,8 @@ import (
 	"syscall"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"connectrpc.com/otelconnect"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -463,8 +464,9 @@ func run(cfg evaluator.Config, standalone bool, configDir, devAssetsDir string, 
 
 	// Inner mux holds all authenticated admin routes.
 	adminMux := http.NewServeMux()
-	adminPath, adminHandler := pbflagsv1connect.NewFlagAdminServiceHandler(adminService)
-	adminMux.Handle(adminPath, adminHandler)
+	adminRPC := connect.NewServer()
+	pbflagsv1connect.RegisterFlagAdminServiceHandler(adminRPC, adminService)
+	connecthttp.Mount(adminMux, adminRPC)
 
 	webHandler, err := adminweb.NewHandler(store, adminLogger, adminweb.EnvConfig{
 		Name:                  cfg.EnvName,
@@ -511,15 +513,15 @@ func run(cfg evaluator.Config, standalone bool, configDir, devAssetsDir string, 
 
 	svc := evaluator.NewService(eval, tracker, cache, dbFetcher)
 
-	serverOtelInt, err := otelconnect.NewInterceptor()
+	serverOtelInt, err := otelconnect.NewServerInterceptor()
 	if err != nil {
 		return fmt.Errorf("create server otel interceptor: %w", err)
 	}
 
 	evalMux := http.NewServeMux()
-	evalPath, evalHandler := pbflagsv1connect.NewFlagEvaluatorServiceHandler(svc,
-		connect.WithInterceptors(serverOtelInt))
-	evalMux.Handle(evalPath, evalHandler)
+	evalRPC := connect.NewServer(serverOtelInt)
+	pbflagsv1connect.RegisterFlagEvaluatorServiceHandler(evalRPC, svc)
+	connecthttp.Mount(evalMux, evalRPC)
 	evalMux.Handle("/metrics", promhttp.Handler())
 
 	evalMux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
