@@ -183,6 +183,23 @@ When `--cache-flag-ttl` is less than or equal to `--cache-kill-ttl`, the
 kill set poller is automatically disabled. Instead, the evaluator fetches
 each flag's state and detects kills inline.
 
+#### Proxy mode (`--upstream`)
+
+A proxy evaluates nothing itself. It asks the upstream evaluator, and caches
+each answer per flag and evaluation context:
+
+- `--cache-flag-ttl` is how long an answer is fresh. It adds to the upstream's
+  own TTL, so with the defaults a change can take about 20 minutes to get
+  through one proxy. Kills take up to one more `--cache-kill-ttl`.
+- `DEFAULT` answers are cached for at most `--cache-kill-ttl`, because the
+  upstream also gives them when it can't reach its database.
+- If the upstream is unreachable, the proxy returns its last known answer with
+  the source `CACHED`, even past the TTL. Without one, it returns `DEFAULT`.
+- The cache holds up to 64 MiB and drops the least used answers first.
+
+Contexts with a unique value per request, such as a request ID, are never found
+in the cache, so every such evaluation is one upstream call.
+
 #### Evaluation sources
 
 The `EvaluationSource` in the response tells consumers where the
@@ -192,7 +209,7 @@ resolved value came from:
 |---|---|
 | `CONDITION` | Fresh value from a matched condition in the chain |
 | `STALE` | Stale value returned while background refresh is in flight (normal operation after TTL expiry) |
-| `CACHED` | Last-resort stale value (database unreachable, no background refresh possible) |
+| `CACHED` | Last-resort stale value (database or upstream unreachable, no background refresh possible) |
 | `KILLED` | Flag is killed — compiled default returned |
 | `ARCHIVED` | Archived flag's last known value |
 | `DEFAULT` | Compiled default (flag not found, no condition matched, or no conditions defined) |

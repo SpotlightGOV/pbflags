@@ -286,11 +286,11 @@ func (e *Evaluator) evalFlagStateWithSource(state *CachedFlagState, _ pbflagsv1.
 // logEvalDecision emits a Debug-level log for a completed flag evaluation.
 // At Info level (the default) the slog handler discards this, so it is
 // zero-cost on the hot path unless debug logging is enabled.
-func (e *Evaluator) logEvalDecision(ctx context.Context, flagID string, value *pbflagsv1.FlagValue, source pbflagsv1.EvaluationSource) {
-	if !e.logger.Enabled(ctx, slog.LevelDebug) {
+func logEvalDecision(ctx context.Context, logger *slog.Logger, flagID string, value *pbflagsv1.FlagValue, source pbflagsv1.EvaluationSource) {
+	if !logger.Enabled(ctx, slog.LevelDebug) {
 		return
 	}
-	e.logger.DebugContext(ctx, "flag evaluated",
+	logger.DebugContext(ctx, "flag evaluated",
 		"flag_id", flagID,
 		"source", source.String(),
 		"value", formatFlagValue(value),

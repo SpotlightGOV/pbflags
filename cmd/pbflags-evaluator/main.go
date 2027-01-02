@@ -136,6 +136,7 @@ func run(cfg evaluator.Config, logger *slog.Logger) error {
 		killFetcher evaluator.KillFetcher
 		state       evaluator.StateServer
 		evalOpts    []evaluator.EvaluatorOption
+		client      *evaluator.FlagServerClient // set in proxy mode
 	)
 
 	if cfg.Database != "" {
@@ -182,13 +183,12 @@ func run(cfg evaluator.Config, logger *slog.Logger) error {
 		state = dbFetcher
 		evalOpts = append(evalOpts, evaluator.WithConditionEvaluator(condEval))
 	} else {
-		// Upstream proxy: forward all RPCs to upstream evaluator.
+		// Upstream proxy: evaluate upstream and cache the results.
 		otelInt, err := otelconnect.NewClientInterceptor()
 		if err != nil {
 			return fmt.Errorf("create otel interceptor: %w", err)
 		}
-		client := evaluator.NewFlagServerClient(cfg.Upstream, tracker, cfg.Cache.FetchTimeout, metrics, otelInt)
-		fetcher = client
+		client = evaluator.NewFlagServerClient(cfg.Upstream, tracker, cfg.Cache.FetchTimeout, metrics, otelInt)
 		killFetcher = client
 		state = client.StateServer()
 
@@ -212,15 +212,30 @@ func run(cfg evaluator.Config, logger *slog.Logger) error {
 			logger.With("component", "kill-poller"), metrics)
 		go killPoller.Run(ctx)
 	} else {
+		// A proxy needs no extra check: a cached result outlives a kill by at
+		// most flag_ttl.
 		logger.Info("kill set poller disabled (flag_ttl <= kill_ttl), using inline kill checks")
 		evalOpts = append(evalOpts, evaluator.WithInlineKillCheck())
 	}
 
-	eval := evaluator.NewEvaluator(cache, fetcher, logger, metrics, evalOpts...)
-
 	// ── HTTP server ─────────────────────────────────────────────────
 
-	svc := evaluator.NewService(eval, tracker, cache, state)
+	var svc *evaluator.Service
+	if client != nil {
+		proxy, err := evaluator.NewProxy(client, cache, logger, evaluator.ProxyConfig{
+			TTL:           cfg.Cache.FlagTTL,
+			JitterPercent: cfg.Cache.JitterPercent,
+			UncertainTTL:  cfg.Cache.KillTTL,
+		})
+		if err != nil {
+			return fmt.Errorf("create proxy: %w", err)
+		}
+		defer proxy.Close()
+		svc = evaluator.NewProxyService(proxy, tracker, cache, state)
+	} else {
+		eval := evaluator.NewEvaluator(cache, fetcher, logger, metrics, evalOpts...)
+		svc = evaluator.NewService(eval, tracker, cache, state)
+	}
 
 	serverOtelInt, err := otelconnect.NewServerInterceptor()
 	if err != nil {

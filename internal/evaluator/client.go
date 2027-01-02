@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
+	"google.golang.org/protobuf/types/known/anypb"
 
 	pbflagsv1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
 	"github.com/SpotlightGOV/pbflags/gen/pbflags/v1/pbflagsv1connect"
@@ -73,36 +74,26 @@ func (c *FlagServerClient) GetKilledFlags(ctx context.Context) (*KillSet, error)
 	return ks, nil
 }
 
-// FetchFlagState implements Fetcher.
-func (c *FlagServerClient) FetchFlagState(ctx context.Context, flagID string) (*CachedFlagState, error) {
-	ctx, span := clientTracer.Start(ctx, "FlagServerClient.FetchFlagState",
-		trace.WithAttributes(attribute.String("flag_id", flagID)))
+// BulkEvaluate evaluates flags upstream.
+func (c *FlagServerClient) BulkEvaluate(ctx context.Context, flagIDs []string, evalCtx *anypb.Any) ([]*pbflagsv1.EvaluateResponse, error) {
+	ctx, span := clientTracer.Start(ctx, "FlagServerClient.BulkEvaluate",
+		trace.WithAttributes(attribute.StringSlice("flag_ids", flagIDs)))
 	defer span.End()
 
-	timer := prometheus.NewTimer(c.metrics.FetchDuration.WithLabelValues("upstream", "flag_state"))
+	timer := prometheus.NewTimer(c.metrics.FetchDuration.WithLabelValues("upstream", "evaluate"))
 	defer timer.ObserveDuration()
 
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	fetchCtx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	resp, err := c.eval.GetFlagState(ctx, &pbflagsv1.GetFlagStateRequest{FlagId: flagID})
-	if err != nil {
+	resp, err := c.eval.BulkEvaluate(fetchCtx, &pbflagsv1.BulkEvaluateRequest{FlagIds: flagIDs, Context: evalCtx})
+	switch {
+	case err == nil, isRejection(err):
+		c.tracker.RecordSuccess()
+	case ctx.Err() == nil: // a caller that gave up says nothing about upstream
 		c.tracker.RecordFailure()
-		return nil, err
 	}
-	c.tracker.RecordSuccess()
-
-	fs := resp.Flag
-	if fs == nil {
-		return nil, nil
-	}
-
-	return &CachedFlagState{
-		FlagID:   fs.FlagId,
-		State:    fs.State,
-		Value:    fs.Value,
-		Archived: resp.Archived,
-	}, nil
+	return resp.GetEvaluations(), err
 }
 
 // StateServer returns a StateServer that delegates to the upstream evaluator.

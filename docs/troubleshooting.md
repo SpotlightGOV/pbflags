@@ -52,7 +52,7 @@ The kill switch has the shortest propagation delay, making it the appropriate to
 `pbflags-evaluator` requires exactly one of these flags:
 
 - `--database`: connects directly to PostgreSQL (readonly access). Use this for evaluators that can reach the database.
-- `--upstream`: proxies to another evaluator over HTTP. Use this for fan-out reduction when you don't want every evaluator to hold a database connection.
+- `--upstream`: proxies to another evaluator over HTTP. Use this for fan-out reduction when you don't want every evaluator to hold a database connection. See [Proxy mode](deployment.md#proxy-mode---upstream) for how it caches.
 
 Providing both or neither is an error.
 
