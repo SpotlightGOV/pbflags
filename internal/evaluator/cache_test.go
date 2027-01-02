@@ -1,6 +1,9 @@
 package evaluator
 
 import (
+	"fmt"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -179,4 +182,74 @@ func TestCacheStore_JitteredTTL_WithJitter(t *testing.T) {
 		require.GreaterOrEqual(t, ttl, minExpected, "jitteredTTL below minimum")
 		require.LessOrEqual(t, ttl, maxExpected, "jitteredTTL above maximum")
 	}
+}
+
+// pb-2j7h: the cache must hold as many flags as it is configured for, and
+// report how many it holds.
+func TestCacheStore_HoldsConfiguredNumberOfFlags(t *testing.T) {
+	cs, err := NewCacheStore(CacheStoreConfig{FlagTTL: time.Hour})
+	require.NoError(t, err)
+	t.Cleanup(cs.Close)
+	require.Zero(t, cs.CachedFlagCount())
+
+	for i := range maxCachedFlags {
+		cs.SetFlagState(&CachedFlagState{FlagID: fmt.Sprintf("feature/%d", i)})
+	}
+	cs.WaitAll()
+
+	held := 0
+	for i := range maxCachedFlags {
+		if cs.GetFlagState(fmt.Sprintf("feature/%d", i)) != nil {
+			held++
+		}
+	}
+	require.Equal(t, maxCachedFlags, held)
+	require.EqualValues(t, maxCachedFlags, cs.CachedFlagCount())
+
+	// Setting a flag again replaces it.
+	cs.SetFlagState(&CachedFlagState{FlagID: "feature/0"})
+	cs.WaitAll()
+	require.EqualValues(t, maxCachedFlags, cs.CachedFlagCount())
+
+	cs.FlushHot()
+	require.Zero(t, cs.CachedFlagCount())
+}
+
+// pb-7bz8: background refreshes and requests can still use the cache while it
+// is being closed. That used to panic with "send on closed channel".
+func TestCacheStore_UseDuringClose(t *testing.T) {
+	var panics atomic.Int64
+	for range 300 {
+		cs, err := NewCacheStore(CacheStoreConfig{FlagTTL: time.Hour})
+		require.NoError(t, err)
+
+		stop := make(chan struct{})
+		var started, done sync.WaitGroup
+		for range 4 {
+			started.Add(1)
+			done.Go(func() {
+				defer func() {
+					if r := recover(); r != nil {
+						panics.Add(1)
+					}
+				}()
+				started.Done()
+				for {
+					select {
+					case <-stop:
+						return
+					default:
+						cs.SetFlagState(&CachedFlagState{FlagID: "feature/1"})
+						cs.GetFlagState("feature/1")
+					}
+				}
+			})
+		}
+		started.Wait()
+		cs.Close()
+		close(stop)
+		done.Wait()
+		require.Nil(t, cs.GetFlagState("feature/1"), "closed cache should miss")
+	}
+	require.Zero(t, panics.Load(), "goroutines that panicked")
 }

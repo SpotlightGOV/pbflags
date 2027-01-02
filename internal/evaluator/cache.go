@@ -53,6 +53,9 @@ func (ks *KillSet) IsKilled(flagID string) bool {
 // the last-known values without TTL. The stale map is consulted only when the
 // Ristretto cache misses AND the server fetch fails.
 type CacheStore struct {
+	// Ristretto panics if it is used while Close runs, so closeMu keeps gets and
+	// sets out until it is done. After that they do nothing.
+	closeMu   sync.RWMutex
 	flagCache *ristretto.Cache[string, *CachedFlagState]
 
 	staleFlagMu  sync.RWMutex
@@ -65,6 +68,9 @@ type CacheStore struct {
 	jitterPercent int
 }
 
+// maxCachedFlags is how many flags the hot cache holds.
+const maxCachedFlags = 1_000
+
 // CacheStoreConfig configures cache sizes and TTLs.
 type CacheStoreConfig struct {
 	FlagTTL       time.Duration
@@ -75,8 +81,10 @@ type CacheStoreConfig struct {
 func NewCacheStore(cfg CacheStoreConfig) (*CacheStore, error) {
 	flagCache, err := ristretto.NewCache(&ristretto.Config[string, *CachedFlagState]{
 		NumCounters: 10_000,
-		MaxCost:     1_000,
+		MaxCost:     maxCachedFlags,
 		BufferItems: 64,
+		// Count entries only. Otherwise ristretto adds 56 to the cost of each.
+		IgnoreInternalCost: true,
 	})
 	if err != nil {
 		return nil, err
@@ -91,8 +99,11 @@ func NewCacheStore(cfg CacheStoreConfig) (*CacheStore, error) {
 	}, nil
 }
 
-// Close releases cache resources.
+// Close releases cache resources. Gets and sets may still be running: later
+// ones miss or are dropped.
 func (s *CacheStore) Close() {
+	s.closeMu.Lock()
+	defer s.closeMu.Unlock()
 	s.flagCache.Close()
 }
 
@@ -137,6 +148,8 @@ func (s *CacheStore) GetFlagState(flagID string) *CachedFlagState {
 	if s.flagTTL <= 0 {
 		return nil
 	}
+	s.closeMu.RLock()
+	defer s.closeMu.RUnlock()
 	val, ok := s.flagCache.Get(flagID)
 	if !ok {
 		return nil
@@ -148,7 +161,9 @@ func (s *CacheStore) GetFlagState(flagID string) *CachedFlagState {
 // When flagTTL is 0 (write-through mode), only the stale fallback map is populated.
 func (s *CacheStore) SetFlagState(state *CachedFlagState) {
 	if s.flagTTL > 0 {
+		s.closeMu.RLock()
 		s.flagCache.SetWithTTL(state.FlagID, state, 1, s.jitteredTTL(s.flagTTL))
+		s.closeMu.RUnlock()
 	}
 	s.staleFlagMu.Lock()
 	s.staleFlagMap[state.FlagID] = state
@@ -162,13 +177,11 @@ func (s *CacheStore) GetStaleFlagState(flagID string) *CachedFlagState {
 	return s.staleFlagMap[flagID]
 }
 
-// CachedFlagCount returns the approximate number of cached flag states.
+// CachedFlagCount returns the number of flag states in the hot cache. It is 0 in
+// write-through mode, which doesn't use the hot cache.
 func (s *CacheStore) CachedFlagCount() int32 {
-	m := s.flagCache.Metrics
-	if m == nil {
-		return 0
-	}
-	return int32(m.KeysAdded() - m.KeysEvicted())
+	// Each entry costs 1, so the cost in use is the number of entries.
+	return int32(s.flagCache.MaxCost() - s.flagCache.RemainingCost())
 }
 
 func (s *CacheStore) jitteredTTL(base time.Duration) time.Duration {
