@@ -8,7 +8,8 @@ import (
 	"net/http"
 	"os"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 
 	"github.com/SpotlightGOV/pbflags/gen/pbflags/v1/pbflagsv1connect"
 	"github.com/SpotlightGOV/pbflags/internal/credentials"
@@ -36,34 +37,33 @@ func New(url string) (pbflagsv1connect.FlagAdminServiceClient, error) {
 		return nil, fmt.Errorf("load credentials: %w", err)
 	}
 
-	httpClient := http.DefaultClient
-	var opts []connect.ClientOption
+	var interceptors []connect.ClientInterceptor
 	if creds.Token != "" {
-		opts = append(opts, connect.WithInterceptors(&authInterceptor{creds: creds}))
+		interceptors = append(interceptors, authInterceptor(creds))
 	}
 
-	return pbflagsv1connect.NewFlagAdminServiceClient(httpClient, url, opts...), nil
+	// No limit on response size: the server is the operator's own, and lists
+	// of flags or audit entries can be large.
+	transport := connecthttp.NewTransport(http.DefaultClient, url, connecthttp.WithReadMaxBytes(0))
+	return pbflagsv1connect.NewFlagAdminServiceClient(connect.NewClient(transport, interceptors...)), nil
 }
 
 // authInterceptor injects Authorization and X-Actor headers.
-type authInterceptor struct {
-	creds credentials.Credentials
-}
-
-func (a *authInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
-	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-		req.Header().Set("Authorization", "Bearer "+a.creds.Token)
-		if a.creds.Actor != "" {
-			req.Header().Set("X-Actor", a.creds.Actor)
+func authInterceptor(creds credentials.Credentials) connect.ClientInterceptor {
+	return func(next connect.ClientFunc) connect.ClientFunc {
+		return func(ctx context.Context, spec connect.Spec) (connect.ClientStream, error) {
+			// connect.Client always attaches the CallInfo before interceptors
+			// run. Fail if it ever doesn't, rather than send the call without
+			// credentials.
+			info, ok := connect.CallInfoForClientContext(ctx)
+			if !ok {
+				return nil, connect.NewError(connect.CodeInternal, "no call info to attach credentials to")
+			}
+			info.RequestHeader().Set("Authorization", "Bearer "+creds.Token)
+			if creds.Actor != "" {
+				info.RequestHeader().Set("X-Actor", creds.Actor)
+			}
+			return next(ctx, spec)
 		}
-		return next(ctx, req)
 	}
-}
-
-func (a *authInterceptor) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
-	return next
-}
-
-func (a *authInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
-	return next
 }

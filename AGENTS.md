@@ -95,7 +95,7 @@ Key references for contributors:
 
 Runtime services: `pbflags-admin`, `pbflags-evaluator`, `pbflags-sync`. Build tools: `protoc-gen-pbflags`. The unified CLI (`pb`) provides all developer commands: `pb sync`, `pb validate`, `pb format`, `pb lint`, `pb flag`, `pb launch`, `pb audit`, `pb auth`. See [docs/deployment.md](docs/deployment.md) for details.
 
-Go dev tools need no separate install step. lefthook, staticcheck, goimports and benchstat are `tool` dependencies in `tools/go.mod`, a separate module, so their Go version and dependencies don't reach people who import pbflags. Run them from the repo root with `go tool -modfile=tools/go.mod <name>`, and add new tools there. The Playwright CLI stays in the root `go.mod` because the e2e tests import the same module; run it with `go tool playwright`.
+Go dev tools need no separate install step. lefthook, staticcheck, goimports and benchstat are `tool` dependencies in `tools/go.mod`, a separate module, so their Go version and dependencies don't reach people who import pbflags. Run them from the repo root with `go tool -modfile=tools/go.mod <name>`, and add new tools there. The Playwright CLI and `protoc-gen-connect-go` stay in the root `go.mod`, because the code imports the same modules and the versions have to match; run them with `go tool playwright` and `go tool protoc-gen-connect-go` (`buf generate` does the latter).
 
 ## Environment setup
 

@@ -6,7 +6,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 
 	pbflagsv1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
 	"github.com/SpotlightGOV/pbflags/gen/pbflags/v1/pbflagsv1connect"
@@ -15,17 +16,17 @@ import (
 
 func TestEvaluate_NoOverride(t *testing.T) {
 	eval := pbflagstest.NewInMemoryEvaluator()
-	resp, err := eval.Evaluate(context.Background(), connect.NewRequest(&pbflagsv1.EvaluateRequest{
+	resp, err := eval.Evaluate(context.Background(), &pbflagsv1.EvaluateRequest{
 		FlagId: "feature/flag1",
-	}))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp.Msg.GetValue() != nil {
-		t.Fatalf("expected nil value, got %v", resp.Msg.GetValue())
+	if resp.GetValue() != nil {
+		t.Fatalf("expected nil value, got %v", resp.GetValue())
 	}
-	if resp.Msg.GetSource() != pbflagsv1.EvaluationSource_EVALUATION_SOURCE_UNSPECIFIED {
-		t.Fatalf("expected UNSPECIFIED source, got %v", resp.Msg.GetSource())
+	if resp.GetSource() != pbflagsv1.EvaluationSource_EVALUATION_SOURCE_UNSPECIFIED {
+		t.Fatalf("expected UNSPECIFIED source, got %v", resp.GetSource())
 	}
 }
 
@@ -33,17 +34,17 @@ func TestEvaluate_GlobalOverride(t *testing.T) {
 	eval := pbflagstest.NewInMemoryEvaluator()
 	eval.Set("feature/flag1", pbflagstest.Bool(true))
 
-	resp, err := eval.Evaluate(context.Background(), connect.NewRequest(&pbflagsv1.EvaluateRequest{
+	resp, err := eval.Evaluate(context.Background(), &pbflagsv1.EvaluateRequest{
 		FlagId: "feature/flag1",
-	}))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !resp.Msg.GetValue().GetBoolValue() {
+	if !resp.GetValue().GetBoolValue() {
 		t.Fatal("expected true")
 	}
-	if resp.Msg.GetSource() != pbflagsv1.EvaluationSource_EVALUATION_SOURCE_GLOBAL {
-		t.Fatalf("expected GLOBAL source, got %v", resp.Msg.GetSource())
+	if resp.GetSource() != pbflagsv1.EvaluationSource_EVALUATION_SOURCE_GLOBAL {
+		t.Fatalf("expected GLOBAL source, got %v", resp.GetSource())
 	}
 }
 
@@ -109,13 +110,13 @@ func TestEvaluate_AllValueTypes(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		resp, err := eval.Evaluate(context.Background(), connect.NewRequest(&pbflagsv1.EvaluateRequest{
+		resp, err := eval.Evaluate(context.Background(), &pbflagsv1.EvaluateRequest{
 			FlagId: tc.flagID,
-		}))
+		})
 		if err != nil {
 			t.Fatalf("%s: %v", tc.flagID, err)
 		}
-		tc.check(resp.Msg.GetValue())
+		tc.check(resp.GetValue())
 	}
 }
 
@@ -124,13 +125,13 @@ func TestBulkEvaluate(t *testing.T) {
 	eval.Set("f/a", pbflagstest.Bool(true))
 	eval.Set("f/b", pbflagstest.String("yes"))
 
-	resp, err := eval.BulkEvaluate(context.Background(), connect.NewRequest(&pbflagsv1.BulkEvaluateRequest{
+	resp, err := eval.BulkEvaluate(context.Background(), &pbflagsv1.BulkEvaluateRequest{
 		FlagIds: []string{"f/a", "f/b", "f/unknown"},
-	}))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	evals := resp.Msg.GetEvaluations()
+	evals := resp.GetEvaluations()
 	if len(evals) != 3 {
 		t.Fatalf("expected 3 evaluations, got %d", len(evals))
 	}
@@ -150,11 +151,11 @@ func TestBulkEvaluate_EmptyIDs(t *testing.T) {
 	eval.Set("f/a", pbflagstest.Bool(true))
 	eval.Set("f/b", pbflagstest.Int64(7))
 
-	resp, err := eval.BulkEvaluate(context.Background(), connect.NewRequest(&pbflagsv1.BulkEvaluateRequest{}))
+	resp, err := eval.BulkEvaluate(context.Background(), &pbflagsv1.BulkEvaluateRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := len(resp.Msg.GetEvaluations()); got != 2 {
+	if got := len(resp.GetEvaluations()); got != 2 {
 		t.Fatalf("expected 2 evaluations for all known flags, got %d", got)
 	}
 }
@@ -163,15 +164,15 @@ func TestHealth(t *testing.T) {
 	eval := pbflagstest.NewInMemoryEvaluator()
 	eval.Set("f/a", pbflagstest.Bool(true))
 
-	resp, err := eval.Health(context.Background(), connect.NewRequest(&pbflagsv1.HealthRequest{}))
+	resp, err := eval.Health(context.Background(), &pbflagsv1.HealthRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp.Msg.GetStatus() != pbflagsv1.EvaluatorStatus_EVALUATOR_STATUS_SERVING {
-		t.Fatalf("expected SERVING, got %v", resp.Msg.GetStatus())
+	if resp.GetStatus() != pbflagsv1.EvaluatorStatus_EVALUATOR_STATUS_SERVING {
+		t.Fatalf("expected SERVING, got %v", resp.GetStatus())
 	}
-	if resp.Msg.GetCachedFlagCount() != 1 {
-		t.Fatalf("expected 1 cached flag, got %d", resp.Msg.GetCachedFlagCount())
+	if resp.GetCachedFlagCount() != 1 {
+		t.Fatalf("expected 1 cached flag, got %d", resp.GetCachedFlagCount())
 	}
 }
 
@@ -179,12 +180,12 @@ func TestSetStatus(t *testing.T) {
 	eval := pbflagstest.NewInMemoryEvaluator()
 	eval.SetStatus(pbflagsv1.EvaluatorStatus_EVALUATOR_STATUS_DEGRADED)
 
-	resp, err := eval.Health(context.Background(), connect.NewRequest(&pbflagsv1.HealthRequest{}))
+	resp, err := eval.Health(context.Background(), &pbflagsv1.HealthRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp.Msg.GetStatus() != pbflagsv1.EvaluatorStatus_EVALUATOR_STATUS_DEGRADED {
-		t.Fatalf("expected DEGRADED, got %v", resp.Msg.GetStatus())
+	if resp.GetStatus() != pbflagsv1.EvaluatorStatus_EVALUATOR_STATUS_DEGRADED {
+		t.Fatalf("expected DEGRADED, got %v", resp.GetStatus())
 	}
 }
 
@@ -196,21 +197,21 @@ func TestReset(t *testing.T) {
 
 	eval.Reset()
 
-	resp, err := eval.Evaluate(context.Background(), connect.NewRequest(&pbflagsv1.EvaluateRequest{
+	resp, err := eval.Evaluate(context.Background(), &pbflagsv1.EvaluateRequest{
 		FlagId: "f/a",
-	}))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp.Msg.GetValue() != nil {
+	if resp.GetValue() != nil {
 		t.Fatal("expected nil after reset")
 	}
 
-	health, err := eval.Health(context.Background(), connect.NewRequest(&pbflagsv1.HealthRequest{}))
+	health, err := eval.Health(context.Background(), &pbflagsv1.HealthRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if health.Msg.GetStatus() != pbflagsv1.EvaluatorStatus_EVALUATOR_STATUS_SERVING {
+	if health.GetStatus() != pbflagsv1.EvaluatorStatus_EVALUATOR_STATUS_SERVING {
 		t.Fatal("expected SERVING after reset")
 	}
 }
@@ -221,19 +222,22 @@ func TestConnectHandler(t *testing.T) {
 	eval := pbflagstest.NewInMemoryEvaluator()
 	eval.Set("notifications/6", pbflagstest.Bool(true))
 
-	_, handler := pbflagsv1connect.NewFlagEvaluatorServiceHandler(eval)
-	srv := httptest.NewServer(handler)
+	server := connect.NewServer()
+	pbflagsv1connect.RegisterFlagEvaluatorServiceHandler(server, eval)
+	mux := http.NewServeMux()
+	connecthttp.Mount(mux, server)
+	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	client := pbflagsv1connect.NewFlagEvaluatorServiceClient(http.DefaultClient, srv.URL)
+	client := pbflagsv1connect.NewFlagEvaluatorServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, srv.URL)))
 
-	resp, err := client.Evaluate(context.Background(), connect.NewRequest(&pbflagsv1.EvaluateRequest{
+	resp, err := client.Evaluate(context.Background(), &pbflagsv1.EvaluateRequest{
 		FlagId: "notifications/6",
-	}))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !resp.Msg.GetValue().GetBoolValue() {
+	if !resp.GetValue().GetBoolValue() {
 		t.Fatal("expected true from Connect handler")
 	}
 }

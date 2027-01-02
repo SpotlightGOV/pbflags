@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"connectrpc.com/connect"
 	"gopkg.in/yaml.v3"
 
 	pbflagsv1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
@@ -51,13 +50,13 @@ func runLaunchLand(args []string) {
 	if err != nil {
 		fatal(err)
 	}
-	resp, err := client.GetLaunch(context.Background(), connect.NewRequest(&pbflagsv1.GetLaunchRequest{
+	resp, err := client.GetLaunch(context.Background(), &pbflagsv1.GetLaunchRequest{
 		LaunchId: launchID,
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("get launch: %w", err))
 	}
-	launch := resp.Msg.GetLaunch()
+	launch := resp.GetLaunch()
 	if launch == nil {
 		fmt.Fprintf(os.Stderr, "error: launch %q not found\n", launchID)
 		os.Exit(1)
@@ -120,10 +119,10 @@ func runLaunchLand(args []string) {
 	}
 
 	// Set status to COMPLETED.
-	_, err = client.UpdateLaunchStatus(context.Background(), connect.NewRequest(&pbflagsv1.UpdateLaunchStatusRequest{
+	_, err = client.UpdateLaunchStatus(context.Background(), &pbflagsv1.UpdateLaunchStatusRequest{
 		LaunchId: launchID,
 		Status:   "COMPLETED",
-	}))
+	})
 	if err != nil {
 		fatal(fmt.Errorf("set launch status to COMPLETED: %w", err))
 	}

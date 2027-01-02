@@ -6,7 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/prometheus/client_golang/prometheus"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -36,9 +37,12 @@ func NormalizeConnectURL(raw string) string {
 }
 
 // NewFlagServerClient creates a Connect client for the upstream evaluator.
-func NewFlagServerClient(serverURL string, tracker *HealthTracker, fetchTimeout time.Duration, m *Metrics, opts ...connect.ClientOption) *FlagServerClient {
+func NewFlagServerClient(serverURL string, tracker *HealthTracker, fetchTimeout time.Duration, m *Metrics, interceptors ...connect.ClientInterceptor) *FlagServerClient {
+	// No limit on response size: the upstream is trusted, and the kill set
+	// grows with the number of flags.
+	transport := connecthttp.NewTransport(http.DefaultClient, NormalizeConnectURL(serverURL), connecthttp.WithReadMaxBytes(0))
 	return &FlagServerClient{
-		eval:    pbflagsv1connect.NewFlagEvaluatorServiceClient(http.DefaultClient, NormalizeConnectURL(serverURL), opts...),
+		eval:    pbflagsv1connect.NewFlagEvaluatorServiceClient(connect.NewClient(transport, interceptors...)),
 		tracker: tracker,
 		timeout: fetchTimeout,
 		metrics: m,
@@ -53,7 +57,7 @@ func (c *FlagServerClient) GetKilledFlags(ctx context.Context) (*KillSet, error)
 	timer := prometheus.NewTimer(c.metrics.FetchDuration.WithLabelValues("upstream", "killed_flags"))
 	defer timer.ObserveDuration()
 
-	resp, err := c.eval.GetKilledFlags(ctx, connect.NewRequest(&pbflagsv1.GetKilledFlagsRequest{}))
+	resp, err := c.eval.GetKilledFlags(ctx, &pbflagsv1.GetKilledFlagsRequest{})
 	if err != nil {
 		c.tracker.RecordFailure()
 		return nil, err
@@ -61,9 +65,9 @@ func (c *FlagServerClient) GetKilledFlags(ctx context.Context) (*KillSet, error)
 	c.tracker.RecordSuccess()
 
 	ks := &KillSet{
-		FlagIDs: make(map[string]struct{}, len(resp.Msg.FlagIds)),
+		FlagIDs: make(map[string]struct{}, len(resp.FlagIds)),
 	}
-	for _, id := range resp.Msg.FlagIds {
+	for _, id := range resp.FlagIds {
 		ks.FlagIDs[id] = struct{}{}
 	}
 	return ks, nil
@@ -81,14 +85,14 @@ func (c *FlagServerClient) FetchFlagState(ctx context.Context, flagID string) (*
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	resp, err := c.eval.GetFlagState(ctx, connect.NewRequest(&pbflagsv1.GetFlagStateRequest{FlagId: flagID}))
+	resp, err := c.eval.GetFlagState(ctx, &pbflagsv1.GetFlagStateRequest{FlagId: flagID})
 	if err != nil {
 		c.tracker.RecordFailure()
 		return nil, err
 	}
 	c.tracker.RecordSuccess()
 
-	fs := resp.Msg.Flag
+	fs := resp.Flag
 	if fs == nil {
 		return nil, nil
 	}
@@ -97,7 +101,7 @@ func (c *FlagServerClient) FetchFlagState(ctx context.Context, flagID string) (*
 		FlagID:   fs.FlagId,
 		State:    fs.State,
 		Value:    fs.Value,
-		Archived: resp.Msg.Archived,
+		Archived: resp.Archived,
 	}, nil
 }
 
@@ -111,28 +115,28 @@ type proxyStateServer struct {
 }
 
 func (p *proxyStateServer) GetFlagStateProto(ctx context.Context, flagID string) (*pbflagsv1.GetFlagStateResponse, error) {
-	resp, err := p.client.GetFlagState(ctx, connect.NewRequest(&pbflagsv1.GetFlagStateRequest{FlagId: flagID}))
+	resp, err := p.client.GetFlagState(ctx, &pbflagsv1.GetFlagStateRequest{FlagId: flagID})
 	if err != nil {
 		return nil, err
 	}
-	return resp.Msg, nil
+	return resp, nil
 }
 
 func (p *proxyStateServer) GetKilledFlagsProto(ctx context.Context) (*pbflagsv1.GetKilledFlagsResponse, error) {
-	resp, err := p.client.GetKilledFlags(ctx, connect.NewRequest(&pbflagsv1.GetKilledFlagsRequest{}))
+	resp, err := p.client.GetKilledFlags(ctx, &pbflagsv1.GetKilledFlagsRequest{})
 	if err != nil {
 		return nil, err
 	}
-	return resp.Msg, nil
+	return resp, nil
 }
 
 func (p *proxyStateServer) GetOverridesProto(ctx context.Context, entityID string, flagIDs []string) (*pbflagsv1.GetOverridesResponse, error) {
-	resp, err := p.client.GetOverrides(ctx, connect.NewRequest(&pbflagsv1.GetOverridesRequest{
+	resp, err := p.client.GetOverrides(ctx, &pbflagsv1.GetOverridesRequest{
 		EntityId: entityID,
 		FlagIds:  flagIDs,
-	}))
+	})
 	if err != nil {
 		return nil, err
 	}
-	return resp.Msg, nil
+	return resp, nil
 }

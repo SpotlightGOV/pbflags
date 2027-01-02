@@ -13,7 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -75,8 +76,9 @@ func setupServiceEnv(t *testing.T) *serviceTestEnv {
 
 	// Evaluator server.
 	evalMux := http.NewServeMux()
-	evalPath, evalHandler := pbflagsv1connect.NewFlagEvaluatorServiceHandler(svc)
-	evalMux.Handle(evalPath, evalHandler)
+	evalRPC := connect.NewServer()
+	pbflagsv1connect.RegisterFlagEvaluatorServiceHandler(evalRPC, svc)
+	connecthttp.Mount(evalMux, evalRPC)
 	evalLn, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	evalSrv := &http.Server{Handler: evalMux, Protocols: &http.Protocols{}}
@@ -91,8 +93,9 @@ func setupServiceEnv(t *testing.T) *serviceTestEnv {
 	// be on or every mutation returns PermissionDenied.
 	adminSvc := admin.NewAdminService(store, logger, admin.WithAllowRuntimeOverrides())
 	adminMux := http.NewServeMux()
-	adminPath, adminHandler := pbflagsv1connect.NewFlagAdminServiceHandler(adminSvc)
-	adminMux.Handle(adminPath, adminHandler)
+	adminRPC := connect.NewServer()
+	pbflagsv1connect.RegisterFlagAdminServiceHandler(adminRPC, adminSvc)
+	connecthttp.Mount(adminMux, adminRPC)
 	adminLn, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	adminSrv := &http.Server{Handler: adminMux, Protocols: &http.Protocols{}}
@@ -109,8 +112,8 @@ func setupServiceEnv(t *testing.T) *serviceTestEnv {
 
 	return &serviceTestEnv{
 		pool: pool, cache: cache, tracker: tracker,
-		evaluatorClient: pbflagsv1connect.NewFlagEvaluatorServiceClient(http.DefaultClient, fmt.Sprintf("http://%s", evalLn.Addr())),
-		adminClient:     pbflagsv1connect.NewFlagAdminServiceClient(http.DefaultClient, fmt.Sprintf("http://%s", adminLn.Addr())),
+		evaluatorClient: pbflagsv1connect.NewFlagEvaluatorServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, fmt.Sprintf("http://%s", evalLn.Addr())))),
+		adminClient:     pbflagsv1connect.NewFlagAdminServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, fmt.Sprintf("http://%s", adminLn.Addr())))),
 	}
 }
 
@@ -132,21 +135,21 @@ func TestBulkEvaluate(t *testing.T) {
 	env := setupServiceEnv(t)
 	tf := testdb.CreateTestFeature(t, env.pool, notifSpecs())
 
-	_, err := env.adminClient.UpdateFlagState(context.Background(), connect.NewRequest(&pbflagsv1.UpdateFlagStateRequest{
+	_, err := env.adminClient.UpdateFlagState(context.Background(), &pbflagsv1.UpdateFlagStateRequest{
 		FlagId: tf.FlagID(3), State: pbflagsv1.State_STATE_KILLED, Actor: "test",
-	}))
+	})
 	require.NoError(t, err)
 	expireCache(env)
 	waitForKillPoll(env)
 
-	resp, err := env.evaluatorClient.BulkEvaluate(context.Background(), connect.NewRequest(&pbflagsv1.BulkEvaluateRequest{
+	resp, err := env.evaluatorClient.BulkEvaluate(context.Background(), &pbflagsv1.BulkEvaluateRequest{
 		FlagIds: []string{tf.FlagID(1), tf.FlagID(2), tf.FlagID(3), tf.FlagID(4)},
-	}))
+	})
 	require.NoError(t, err)
-	require.Len(t, resp.Msg.Evaluations, 4)
+	require.Len(t, resp.Evaluations, 4)
 
 	byID := make(map[string]*pbflagsv1.EvaluateResponse)
-	for _, e := range resp.Msg.Evaluations {
+	for _, e := range resp.Evaluations {
 		byID[e.FlagId] = e
 	}
 
@@ -162,22 +165,22 @@ func TestRootModeStateRPCs(t *testing.T) {
 	tf := testdb.CreateTestFeature(t, env.pool, notifSpecs())
 	ctx := context.Background()
 
-	_, err := env.adminClient.UpdateFlagState(ctx, connect.NewRequest(&pbflagsv1.UpdateFlagStateRequest{
+	_, err := env.adminClient.UpdateFlagState(ctx, &pbflagsv1.UpdateFlagStateRequest{
 		FlagId: tf.FlagID(3), State: pbflagsv1.State_STATE_KILLED, Actor: "test",
-	}))
+	})
 	require.NoError(t, err)
 
-	flagResp, err := env.evaluatorClient.GetFlagState(ctx, connect.NewRequest(&pbflagsv1.GetFlagStateRequest{FlagId: tf.FlagID(2)}))
+	flagResp, err := env.evaluatorClient.GetFlagState(ctx, &pbflagsv1.GetFlagStateRequest{FlagId: tf.FlagID(2)})
 	require.NoError(t, err)
-	assert.Equal(t, pbflagsv1.State_STATE_DEFAULT, flagResp.Msg.Flag.State)
+	assert.Equal(t, pbflagsv1.State_STATE_DEFAULT, flagResp.Flag.State)
 
-	killResp, err := env.evaluatorClient.GetKilledFlags(ctx, connect.NewRequest(&pbflagsv1.GetKilledFlagsRequest{}))
+	killResp, err := env.evaluatorClient.GetKilledFlags(ctx, &pbflagsv1.GetKilledFlagsRequest{})
 	require.NoError(t, err)
-	assert.Contains(t, killResp.Msg.FlagIds, tf.FlagID(3))
+	assert.Contains(t, killResp.FlagIds, tf.FlagID(3))
 
-	overResp, err := env.evaluatorClient.GetOverrides(ctx, connect.NewRequest(&pbflagsv1.GetOverridesRequest{EntityId: "user-100"}))
+	overResp, err := env.evaluatorClient.GetOverrides(ctx, &pbflagsv1.GetOverridesRequest{EntityId: "user-100"})
 	require.NoError(t, err)
-	require.Empty(t, overResp.Msg.Overrides) // overrides table removed
+	require.Empty(t, overResp.Overrides) // overrides table removed
 }
 
 func TestSetFlagOverrideIsUnimplemented(t *testing.T) {
@@ -185,10 +188,10 @@ func TestSetFlagOverrideIsUnimplemented(t *testing.T) {
 	env := setupServiceEnv(t)
 	tf := testdb.CreateTestFeature(t, env.pool, notifSpecs())
 
-	_, err := env.adminClient.SetFlagOverride(context.Background(), connect.NewRequest(&pbflagsv1.SetFlagOverrideRequest{
+	_, err := env.adminClient.SetFlagOverride(context.Background(), &pbflagsv1.SetFlagOverrideRequest{
 		FlagId: tf.FlagID(2), EntityId: "user-1",
 		State: pbflagsv1.State_STATE_ENABLED, Value: stringVal("rejected"), Actor: "test",
-	}))
+	})
 	require.Error(t, err)
 	assert.Equal(t, connect.CodeUnimplemented, connect.CodeOf(err))
 }
@@ -199,20 +202,20 @@ func TestServiceAuditLog(t *testing.T) {
 	tf := testdb.CreateTestFeature(t, env.pool, notifSpecs())
 	ctx := context.Background()
 
-	_, err := env.adminClient.UpdateFlagState(ctx, connect.NewRequest(&pbflagsv1.UpdateFlagStateRequest{
+	_, err := env.adminClient.UpdateFlagState(ctx, &pbflagsv1.UpdateFlagStateRequest{
 		FlagId: tf.FlagID(2), State: pbflagsv1.State_STATE_KILLED, Actor: "test",
-	}))
+	})
 	require.NoError(t, err)
-	_, err = env.adminClient.UpdateFlagState(ctx, connect.NewRequest(&pbflagsv1.UpdateFlagStateRequest{
+	_, err = env.adminClient.UpdateFlagState(ctx, &pbflagsv1.UpdateFlagStateRequest{
 		FlagId: tf.FlagID(2), State: pbflagsv1.State_STATE_DEFAULT, Actor: "test",
-	}))
+	})
 	require.NoError(t, err)
 
-	resp, err := env.adminClient.GetAuditLog(ctx, connect.NewRequest(&pbflagsv1.GetAuditLogRequest{
+	resp, err := env.adminClient.GetAuditLog(ctx, &pbflagsv1.GetAuditLogRequest{
 		FlagId: tf.FlagID(2), Limit: 10,
-	}))
+	})
 	require.NoError(t, err)
-	require.Len(t, resp.Msg.Entries, 2)
-	assert.Equal(t, "UPDATE_STATE", resp.Msg.Entries[0].Action)
-	assert.Less(t, resp.Msg.Entries[1].Id, resp.Msg.Entries[0].Id)
+	require.Len(t, resp.Entries, 2)
+	assert.Equal(t, "UPDATE_STATE", resp.Entries[0].Action)
+	assert.Less(t, resp.Entries[1].Id, resp.Entries[0].Id)
 }

@@ -2,13 +2,13 @@ package evaluator
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -20,30 +20,30 @@ import (
 type mockEvalClient struct {
 	pbflagsv1connect.UnimplementedFlagEvaluatorServiceHandler
 
-	getFlagStateFn func(context.Context, *connect.Request[pbflagsv1.GetFlagStateRequest]) (*connect.Response[pbflagsv1.GetFlagStateResponse], error)
-	getKilledFn    func(context.Context, *connect.Request[pbflagsv1.GetKilledFlagsRequest]) (*connect.Response[pbflagsv1.GetKilledFlagsResponse], error)
-	getOverridesFn func(context.Context, *connect.Request[pbflagsv1.GetOverridesRequest]) (*connect.Response[pbflagsv1.GetOverridesResponse], error)
+	getFlagStateFn func(context.Context, *pbflagsv1.GetFlagStateRequest) (*pbflagsv1.GetFlagStateResponse, error)
+	getKilledFn    func(context.Context, *pbflagsv1.GetKilledFlagsRequest) (*pbflagsv1.GetKilledFlagsResponse, error)
+	getOverridesFn func(context.Context, *pbflagsv1.GetOverridesRequest) (*pbflagsv1.GetOverridesResponse, error)
 }
 
-func (m *mockEvalClient) GetFlagState(ctx context.Context, req *connect.Request[pbflagsv1.GetFlagStateRequest]) (*connect.Response[pbflagsv1.GetFlagStateResponse], error) {
+func (m *mockEvalClient) GetFlagState(ctx context.Context, req *pbflagsv1.GetFlagStateRequest) (*pbflagsv1.GetFlagStateResponse, error) {
 	if m.getFlagStateFn != nil {
 		return m.getFlagStateFn(ctx, req)
 	}
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("not implemented"))
+	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
 }
 
-func (m *mockEvalClient) GetKilledFlags(ctx context.Context, req *connect.Request[pbflagsv1.GetKilledFlagsRequest]) (*connect.Response[pbflagsv1.GetKilledFlagsResponse], error) {
+func (m *mockEvalClient) GetKilledFlags(ctx context.Context, req *pbflagsv1.GetKilledFlagsRequest) (*pbflagsv1.GetKilledFlagsResponse, error) {
 	if m.getKilledFn != nil {
 		return m.getKilledFn(ctx, req)
 	}
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("not implemented"))
+	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
 }
 
-func (m *mockEvalClient) GetOverrides(ctx context.Context, req *connect.Request[pbflagsv1.GetOverridesRequest]) (*connect.Response[pbflagsv1.GetOverridesResponse], error) {
+func (m *mockEvalClient) GetOverrides(ctx context.Context, req *pbflagsv1.GetOverridesRequest) (*pbflagsv1.GetOverridesResponse, error) {
 	if m.getOverridesFn != nil {
 		return m.getOverridesFn(ctx, req)
 	}
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("not implemented"))
+	return nil, connect.NewError(connect.CodeUnimplemented, "not implemented")
 }
 
 func newTestClient(mock *mockEvalClient) *FlagServerClient {
@@ -63,10 +63,10 @@ func newTestClient(mock *mockEvalClient) *FlagServerClient {
 
 func TestGetKilledFlags_Success(t *testing.T) {
 	mock := &mockEvalClient{
-		getKilledFn: func(_ context.Context, _ *connect.Request[pbflagsv1.GetKilledFlagsRequest]) (*connect.Response[pbflagsv1.GetKilledFlagsResponse], error) {
-			return connect.NewResponse(&pbflagsv1.GetKilledFlagsResponse{
+		getKilledFn: func(_ context.Context, _ *pbflagsv1.GetKilledFlagsRequest) (*pbflagsv1.GetKilledFlagsResponse, error) {
+			return &pbflagsv1.GetKilledFlagsResponse{
 				FlagIds: []string{"feat/1", "feat/2"},
-			}), nil
+			}, nil
 		},
 	}
 	c := newTestClient(mock)
@@ -84,8 +84,8 @@ func TestGetKilledFlags_Success(t *testing.T) {
 
 func TestGetKilledFlags_Error(t *testing.T) {
 	mock := &mockEvalClient{
-		getKilledFn: func(_ context.Context, _ *connect.Request[pbflagsv1.GetKilledFlagsRequest]) (*connect.Response[pbflagsv1.GetKilledFlagsResponse], error) {
-			return nil, connect.NewError(connect.CodeUnavailable, errors.New("server down"))
+		getKilledFn: func(_ context.Context, _ *pbflagsv1.GetKilledFlagsRequest) (*pbflagsv1.GetKilledFlagsResponse, error) {
+			return nil, connect.NewError(connect.CodeUnavailable, "server down")
 		},
 	}
 	c := newTestClient(mock)
@@ -97,8 +97,8 @@ func TestGetKilledFlags_Error(t *testing.T) {
 
 func TestGetKilledFlags_EmptyResponse(t *testing.T) {
 	mock := &mockEvalClient{
-		getKilledFn: func(_ context.Context, _ *connect.Request[pbflagsv1.GetKilledFlagsRequest]) (*connect.Response[pbflagsv1.GetKilledFlagsResponse], error) {
-			return connect.NewResponse(&pbflagsv1.GetKilledFlagsResponse{}), nil
+		getKilledFn: func(_ context.Context, _ *pbflagsv1.GetKilledFlagsRequest) (*pbflagsv1.GetKilledFlagsResponse, error) {
+			return &pbflagsv1.GetKilledFlagsResponse{}, nil
 		},
 	}
 	c := newTestClient(mock)
@@ -114,16 +114,16 @@ func TestGetKilledFlags_EmptyResponse(t *testing.T) {
 
 func TestFetchFlagState_Success(t *testing.T) {
 	mock := &mockEvalClient{
-		getFlagStateFn: func(_ context.Context, req *connect.Request[pbflagsv1.GetFlagStateRequest]) (*connect.Response[pbflagsv1.GetFlagStateResponse], error) {
-			return connect.NewResponse(&pbflagsv1.GetFlagStateResponse{
+		getFlagStateFn: func(_ context.Context, req *pbflagsv1.GetFlagStateRequest) (*pbflagsv1.GetFlagStateResponse, error) {
+			return &pbflagsv1.GetFlagStateResponse{
 				Flag: &pbflagsv1.FlagState{
-					FlagId: req.Msg.FlagId,
+					FlagId: req.FlagId,
 					State:  pbflagsv1.State_STATE_ENABLED,
 					Value: &pbflagsv1.FlagValue{
 						Value: &pbflagsv1.FlagValue_BoolValue{BoolValue: true},
 					},
 				},
-			}), nil
+			}, nil
 		},
 	}
 	c := newTestClient(mock)
@@ -138,8 +138,8 @@ func TestFetchFlagState_Success(t *testing.T) {
 
 func TestFetchFlagState_NilFlag(t *testing.T) {
 	mock := &mockEvalClient{
-		getFlagStateFn: func(_ context.Context, _ *connect.Request[pbflagsv1.GetFlagStateRequest]) (*connect.Response[pbflagsv1.GetFlagStateResponse], error) {
-			return connect.NewResponse(&pbflagsv1.GetFlagStateResponse{Flag: nil}), nil
+		getFlagStateFn: func(_ context.Context, _ *pbflagsv1.GetFlagStateRequest) (*pbflagsv1.GetFlagStateResponse, error) {
+			return &pbflagsv1.GetFlagStateResponse{Flag: nil}, nil
 		},
 	}
 	c := newTestClient(mock)
@@ -151,8 +151,8 @@ func TestFetchFlagState_NilFlag(t *testing.T) {
 
 func TestFetchFlagState_Error(t *testing.T) {
 	mock := &mockEvalClient{
-		getFlagStateFn: func(_ context.Context, _ *connect.Request[pbflagsv1.GetFlagStateRequest]) (*connect.Response[pbflagsv1.GetFlagStateResponse], error) {
-			return nil, connect.NewError(connect.CodeInternal, errors.New("db error"))
+		getFlagStateFn: func(_ context.Context, _ *pbflagsv1.GetFlagStateRequest) (*pbflagsv1.GetFlagStateResponse, error) {
+			return nil, connect.NewError(connect.CodeInternal, "db error")
 		},
 	}
 	c := newTestClient(mock)
@@ -164,7 +164,7 @@ func TestFetchFlagState_Error(t *testing.T) {
 
 func TestFetchFlagState_Timeout(t *testing.T) {
 	mock := &mockEvalClient{
-		getFlagStateFn: func(ctx context.Context, _ *connect.Request[pbflagsv1.GetFlagStateRequest]) (*connect.Response[pbflagsv1.GetFlagStateResponse], error) {
+		getFlagStateFn: func(ctx context.Context, _ *pbflagsv1.GetFlagStateRequest) (*pbflagsv1.GetFlagStateResponse, error) {
 			<-ctx.Done()
 			return nil, ctx.Err()
 		},
@@ -183,12 +183,12 @@ func TestFetchFlagState_Timeout(t *testing.T) {
 func TestClient_HealthTracking(t *testing.T) {
 	callCount := 0
 	mock := &mockEvalClient{
-		getKilledFn: func(_ context.Context, _ *connect.Request[pbflagsv1.GetKilledFlagsRequest]) (*connect.Response[pbflagsv1.GetKilledFlagsResponse], error) {
+		getKilledFn: func(_ context.Context, _ *pbflagsv1.GetKilledFlagsRequest) (*pbflagsv1.GetKilledFlagsResponse, error) {
 			callCount++
 			if callCount <= 2 {
-				return nil, connect.NewError(connect.CodeUnavailable, errors.New("down"))
+				return nil, connect.NewError(connect.CodeUnavailable, "down")
 			}
-			return connect.NewResponse(&pbflagsv1.GetKilledFlagsResponse{}), nil
+			return &pbflagsv1.GetKilledFlagsResponse{}, nil
 		},
 	}
 	c := newTestClient(mock)
@@ -211,13 +211,13 @@ func TestClient_HealthTracking(t *testing.T) {
 
 func TestStateServer_GetFlagStateProto(t *testing.T) {
 	mock := &mockEvalClient{
-		getFlagStateFn: func(_ context.Context, req *connect.Request[pbflagsv1.GetFlagStateRequest]) (*connect.Response[pbflagsv1.GetFlagStateResponse], error) {
-			return connect.NewResponse(&pbflagsv1.GetFlagStateResponse{
+		getFlagStateFn: func(_ context.Context, req *pbflagsv1.GetFlagStateRequest) (*pbflagsv1.GetFlagStateResponse, error) {
+			return &pbflagsv1.GetFlagStateResponse{
 				Flag: &pbflagsv1.FlagState{
-					FlagId: req.Msg.FlagId,
+					FlagId: req.FlagId,
 					State:  pbflagsv1.State_STATE_KILLED,
 				},
-			}), nil
+			}, nil
 		},
 	}
 	c := newTestClient(mock)
@@ -231,10 +231,10 @@ func TestStateServer_GetFlagStateProto(t *testing.T) {
 
 func TestStateServer_GetKilledFlagsProto(t *testing.T) {
 	mock := &mockEvalClient{
-		getKilledFn: func(_ context.Context, _ *connect.Request[pbflagsv1.GetKilledFlagsRequest]) (*connect.Response[pbflagsv1.GetKilledFlagsResponse], error) {
-			return connect.NewResponse(&pbflagsv1.GetKilledFlagsResponse{
+		getKilledFn: func(_ context.Context, _ *pbflagsv1.GetKilledFlagsRequest) (*pbflagsv1.GetKilledFlagsResponse, error) {
+			return &pbflagsv1.GetKilledFlagsResponse{
 				FlagIds: []string{"feat/1"},
-			}), nil
+			}, nil
 		},
 	}
 	c := newTestClient(mock)
@@ -247,12 +247,12 @@ func TestStateServer_GetKilledFlagsProto(t *testing.T) {
 
 func TestStateServer_GetOverridesProto(t *testing.T) {
 	mock := &mockEvalClient{
-		getOverridesFn: func(_ context.Context, _ *connect.Request[pbflagsv1.GetOverridesRequest]) (*connect.Response[pbflagsv1.GetOverridesResponse], error) {
-			return connect.NewResponse(&pbflagsv1.GetOverridesResponse{
+		getOverridesFn: func(_ context.Context, _ *pbflagsv1.GetOverridesRequest) (*pbflagsv1.GetOverridesResponse, error) {
+			return &pbflagsv1.GetOverridesResponse{
 				Overrides: []*pbflagsv1.OverrideState{
 					{FlagId: "feat/1", EntityId: "e1", State: pbflagsv1.State_STATE_ENABLED},
 				},
-			}), nil
+			}, nil
 		},
 	}
 	c := newTestClient(mock)
@@ -271,16 +271,17 @@ func TestStateServer_GetOverridesProto(t *testing.T) {
 func TestNewFlagServerClient_Integration(t *testing.T) {
 	// Spin up a real Connect server with the mock handler.
 	mock := &mockEvalClient{
-		getKilledFn: func(_ context.Context, _ *connect.Request[pbflagsv1.GetKilledFlagsRequest]) (*connect.Response[pbflagsv1.GetKilledFlagsResponse], error) {
-			return connect.NewResponse(&pbflagsv1.GetKilledFlagsResponse{
+		getKilledFn: func(_ context.Context, _ *pbflagsv1.GetKilledFlagsRequest) (*pbflagsv1.GetKilledFlagsResponse, error) {
+			return &pbflagsv1.GetKilledFlagsResponse{
 				FlagIds: []string{"integration/1"},
-			}), nil
+			}, nil
 		},
 	}
 
 	mux := http.NewServeMux()
-	path, handler := pbflagsv1connect.NewFlagEvaluatorServiceHandler(mock)
-	mux.Handle(path, handler)
+	server := connect.NewServer()
+	pbflagsv1connect.RegisterFlagEvaluatorServiceHandler(server, mock)
+	connecthttp.Mount(mux, server)
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 

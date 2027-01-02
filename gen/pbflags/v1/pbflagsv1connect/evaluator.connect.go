@@ -5,262 +5,292 @@
 package pbflagsv1connect
 
 import (
-	connect "connectrpc.com/connect"
 	context "context"
-	errors "errors"
-	v1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
-	http "net/http"
-	strings "strings"
-)
+	sync "sync"
 
-// This is a compile-time assertion to ensure that this generated file and the connect package are
-// compatible. If you get a compiler error that this constant is not defined, this code was
-// generated with a version of connect newer than the one compiled into your binary. You can fix the
-// problem by either regenerating this code with an older version of connect or updating the connect
-// version compiled into your binary.
-const _ = connect.IsAtLeastVersion1_13_0
+	connect "connectrpc.com/connect/v2"
+	v1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
+)
 
 const (
 	// FlagEvaluatorServiceName is the fully-qualified name of the FlagEvaluatorService service.
 	FlagEvaluatorServiceName = "pbflags.v1.FlagEvaluatorService"
 )
 
-// These constants are the fully-qualified names of the RPCs defined in this package. They're
-// exposed at runtime as Spec.Procedure and as the final two segments of the HTTP route.
+// These constants are the procedure names of the RPCs defined in this package. They're exposed at
+// runtime as Spec.Procedure and as the final two segments of the HTTP route.
 //
 // Note that these are different from the fully-qualified method names used by
 // google.golang.org/protobuf/reflect/protoreflect. To convert from these constants to
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// FlagEvaluatorServiceEvaluateProcedure is the fully-qualified name of the FlagEvaluatorService's
+	// FlagEvaluatorServiceEvaluateProcedure is the procedure name of the FlagEvaluatorService's
 	// Evaluate RPC.
 	FlagEvaluatorServiceEvaluateProcedure = "/pbflags.v1.FlagEvaluatorService/Evaluate"
-	// FlagEvaluatorServiceBulkEvaluateProcedure is the fully-qualified name of the
-	// FlagEvaluatorService's BulkEvaluate RPC.
+	// FlagEvaluatorServiceBulkEvaluateProcedure is the procedure name of the FlagEvaluatorService's
+	// BulkEvaluate RPC.
 	FlagEvaluatorServiceBulkEvaluateProcedure = "/pbflags.v1.FlagEvaluatorService/BulkEvaluate"
-	// FlagEvaluatorServiceHealthProcedure is the fully-qualified name of the FlagEvaluatorService's
-	// Health RPC.
+	// FlagEvaluatorServiceHealthProcedure is the procedure name of the FlagEvaluatorService's Health
+	// RPC.
 	FlagEvaluatorServiceHealthProcedure = "/pbflags.v1.FlagEvaluatorService/Health"
-	// FlagEvaluatorServiceGetFlagStateProcedure is the fully-qualified name of the
-	// FlagEvaluatorService's GetFlagState RPC.
+	// FlagEvaluatorServiceGetFlagStateProcedure is the procedure name of the FlagEvaluatorService's
+	// GetFlagState RPC.
 	FlagEvaluatorServiceGetFlagStateProcedure = "/pbflags.v1.FlagEvaluatorService/GetFlagState"
-	// FlagEvaluatorServiceGetKilledFlagsProcedure is the fully-qualified name of the
-	// FlagEvaluatorService's GetKilledFlags RPC.
+	// FlagEvaluatorServiceGetKilledFlagsProcedure is the procedure name of the FlagEvaluatorService's
+	// GetKilledFlags RPC.
 	FlagEvaluatorServiceGetKilledFlagsProcedure = "/pbflags.v1.FlagEvaluatorService/GetKilledFlags"
-	// FlagEvaluatorServiceGetOverridesProcedure is the fully-qualified name of the
-	// FlagEvaluatorService's GetOverrides RPC.
+	// FlagEvaluatorServiceGetOverridesProcedure is the procedure name of the FlagEvaluatorService's
+	// GetOverrides RPC.
 	FlagEvaluatorServiceGetOverridesProcedure = "/pbflags.v1.FlagEvaluatorService/GetOverrides"
+)
+
+var (
+	flagEvaluatorServiceEvaluateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_evaluator_proto.Services().ByName("FlagEvaluatorService").Methods().ByName("Evaluate"),
+			Procedure:  FlagEvaluatorServiceEvaluateProcedure,
+		}
+	})
+	flagEvaluatorServiceBulkEvaluateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_evaluator_proto.Services().ByName("FlagEvaluatorService").Methods().ByName("BulkEvaluate"),
+			Procedure:  FlagEvaluatorServiceBulkEvaluateProcedure,
+		}
+	})
+	flagEvaluatorServiceHealthSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_evaluator_proto.Services().ByName("FlagEvaluatorService").Methods().ByName("Health"),
+			Procedure:  FlagEvaluatorServiceHealthProcedure,
+		}
+	})
+	flagEvaluatorServiceGetFlagStateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_evaluator_proto.Services().ByName("FlagEvaluatorService").Methods().ByName("GetFlagState"),
+			Procedure:  FlagEvaluatorServiceGetFlagStateProcedure,
+		}
+	})
+	flagEvaluatorServiceGetKilledFlagsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_evaluator_proto.Services().ByName("FlagEvaluatorService").Methods().ByName("GetKilledFlags"),
+			Procedure:  FlagEvaluatorServiceGetKilledFlagsProcedure,
+		}
+	})
+	flagEvaluatorServiceGetOverridesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_pbflags_v1_evaluator_proto.Services().ByName("FlagEvaluatorService").Methods().ByName("GetOverrides"),
+			Procedure:  FlagEvaluatorServiceGetOverridesProcedure,
+		}
+	})
 )
 
 // FlagEvaluatorServiceClient is a client for the pbflags.v1.FlagEvaluatorService service.
 type FlagEvaluatorServiceClient interface {
 	// Evaluate a single flag with optional entity context.
-	Evaluate(context.Context, *connect.Request[v1.EvaluateRequest]) (*connect.Response[v1.EvaluateResponse], error)
+	Evaluate(context.Context, *v1.EvaluateRequest) (*v1.EvaluateResponse, error)
 	// Bulk evaluate flags. Reduces round trips for page loads.
-	BulkEvaluate(context.Context, *connect.Request[v1.BulkEvaluateRequest]) (*connect.Response[v1.BulkEvaluateResponse], error)
+	BulkEvaluate(context.Context, *v1.BulkEvaluateRequest) (*v1.BulkEvaluateResponse, error)
 	// Evaluator health and degradation status.
-	Health(context.Context, *connect.Request[v1.HealthRequest]) (*connect.Response[v1.HealthResponse], error)
+	Health(context.Context, *v1.HealthRequest) (*v1.HealthResponse, error)
 	// Fetch state for a single flag. Called on-demand on cache miss.
-	GetFlagState(context.Context, *connect.Request[v1.GetFlagStateRequest]) (*connect.Response[v1.GetFlagStateResponse], error)
+	GetFlagState(context.Context, *v1.GetFlagStateRequest) (*v1.GetFlagStateResponse, error)
 	// Lightweight poll for killed flags only. Called every ~30s.
-	GetKilledFlags(context.Context, *connect.Request[v1.GetKilledFlagsRequest]) (*connect.Response[v1.GetKilledFlagsResponse], error)
+	GetKilledFlags(context.Context, *v1.GetKilledFlagsRequest) (*v1.GetKilledFlagsResponse, error)
 	// Fetch overrides for a specific entity. Called on cache miss.
-	GetOverrides(context.Context, *connect.Request[v1.GetOverridesRequest]) (*connect.Response[v1.GetOverridesResponse], error)
+	GetOverrides(context.Context, *v1.GetOverridesRequest) (*v1.GetOverridesResponse, error)
 }
 
 // NewFlagEvaluatorServiceClient constructs a client for the pbflags.v1.FlagEvaluatorService
-// service. By default, it uses the Connect protocol with the binary Protobuf Codec, asks for
-// gzipped responses, and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply
-// the connect.WithGRPC() or connect.WithGRPCWeb() options.
-//
-// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
-// http://api.acme.com or https://acme.com/grpc).
-func NewFlagEvaluatorServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) FlagEvaluatorServiceClient {
-	baseURL = strings.TrimRight(baseURL, "/")
-	flagEvaluatorServiceMethods := v1.File_pbflags_v1_evaluator_proto.Services().ByName("FlagEvaluatorService").Methods()
-	return &flagEvaluatorServiceClient{
-		evaluate: connect.NewClient[v1.EvaluateRequest, v1.EvaluateResponse](
-			httpClient,
-			baseURL+FlagEvaluatorServiceEvaluateProcedure,
-			connect.WithSchema(flagEvaluatorServiceMethods.ByName("Evaluate")),
-			connect.WithClientOptions(opts...),
-		),
-		bulkEvaluate: connect.NewClient[v1.BulkEvaluateRequest, v1.BulkEvaluateResponse](
-			httpClient,
-			baseURL+FlagEvaluatorServiceBulkEvaluateProcedure,
-			connect.WithSchema(flagEvaluatorServiceMethods.ByName("BulkEvaluate")),
-			connect.WithClientOptions(opts...),
-		),
-		health: connect.NewClient[v1.HealthRequest, v1.HealthResponse](
-			httpClient,
-			baseURL+FlagEvaluatorServiceHealthProcedure,
-			connect.WithSchema(flagEvaluatorServiceMethods.ByName("Health")),
-			connect.WithClientOptions(opts...),
-		),
-		getFlagState: connect.NewClient[v1.GetFlagStateRequest, v1.GetFlagStateResponse](
-			httpClient,
-			baseURL+FlagEvaluatorServiceGetFlagStateProcedure,
-			connect.WithSchema(flagEvaluatorServiceMethods.ByName("GetFlagState")),
-			connect.WithClientOptions(opts...),
-		),
-		getKilledFlags: connect.NewClient[v1.GetKilledFlagsRequest, v1.GetKilledFlagsResponse](
-			httpClient,
-			baseURL+FlagEvaluatorServiceGetKilledFlagsProcedure,
-			connect.WithSchema(flagEvaluatorServiceMethods.ByName("GetKilledFlags")),
-			connect.WithClientOptions(opts...),
-		),
-		getOverrides: connect.NewClient[v1.GetOverridesRequest, v1.GetOverridesResponse](
-			httpClient,
-			baseURL+FlagEvaluatorServiceGetOverridesProcedure,
-			connect.WithSchema(flagEvaluatorServiceMethods.ByName("GetOverrides")),
-			connect.WithClientOptions(opts...),
-		),
-	}
-}
-
-// flagEvaluatorServiceClient implements FlagEvaluatorServiceClient.
-type flagEvaluatorServiceClient struct {
-	evaluate       *connect.Client[v1.EvaluateRequest, v1.EvaluateResponse]
-	bulkEvaluate   *connect.Client[v1.BulkEvaluateRequest, v1.BulkEvaluateResponse]
-	health         *connect.Client[v1.HealthRequest, v1.HealthResponse]
-	getFlagState   *connect.Client[v1.GetFlagStateRequest, v1.GetFlagStateResponse]
-	getKilledFlags *connect.Client[v1.GetKilledFlagsRequest, v1.GetKilledFlagsResponse]
-	getOverrides   *connect.Client[v1.GetOverridesRequest, v1.GetOverridesResponse]
-}
-
-// Evaluate calls pbflags.v1.FlagEvaluatorService.Evaluate.
-func (c *flagEvaluatorServiceClient) Evaluate(ctx context.Context, req *connect.Request[v1.EvaluateRequest]) (*connect.Response[v1.EvaluateResponse], error) {
-	return c.evaluate.CallUnary(ctx, req)
-}
-
-// BulkEvaluate calls pbflags.v1.FlagEvaluatorService.BulkEvaluate.
-func (c *flagEvaluatorServiceClient) BulkEvaluate(ctx context.Context, req *connect.Request[v1.BulkEvaluateRequest]) (*connect.Response[v1.BulkEvaluateResponse], error) {
-	return c.bulkEvaluate.CallUnary(ctx, req)
-}
-
-// Health calls pbflags.v1.FlagEvaluatorService.Health.
-func (c *flagEvaluatorServiceClient) Health(ctx context.Context, req *connect.Request[v1.HealthRequest]) (*connect.Response[v1.HealthResponse], error) {
-	return c.health.CallUnary(ctx, req)
-}
-
-// GetFlagState calls pbflags.v1.FlagEvaluatorService.GetFlagState.
-func (c *flagEvaluatorServiceClient) GetFlagState(ctx context.Context, req *connect.Request[v1.GetFlagStateRequest]) (*connect.Response[v1.GetFlagStateResponse], error) {
-	return c.getFlagState.CallUnary(ctx, req)
-}
-
-// GetKilledFlags calls pbflags.v1.FlagEvaluatorService.GetKilledFlags.
-func (c *flagEvaluatorServiceClient) GetKilledFlags(ctx context.Context, req *connect.Request[v1.GetKilledFlagsRequest]) (*connect.Response[v1.GetKilledFlagsResponse], error) {
-	return c.getKilledFlags.CallUnary(ctx, req)
-}
-
-// GetOverrides calls pbflags.v1.FlagEvaluatorService.GetOverrides.
-func (c *flagEvaluatorServiceClient) GetOverrides(ctx context.Context, req *connect.Request[v1.GetOverridesRequest]) (*connect.Response[v1.GetOverridesResponse], error) {
-	return c.getOverrides.CallUnary(ctx, req)
+// service. Multiple service clients may share a single connect.Client.
+func NewFlagEvaluatorServiceClient(client *connect.Client) FlagEvaluatorServiceClient {
+	return &flagEvaluatorServiceClient{client: client}
 }
 
 // FlagEvaluatorServiceHandler is an implementation of the pbflags.v1.FlagEvaluatorService service.
 type FlagEvaluatorServiceHandler interface {
 	// Evaluate a single flag with optional entity context.
-	Evaluate(context.Context, *connect.Request[v1.EvaluateRequest]) (*connect.Response[v1.EvaluateResponse], error)
+	Evaluate(context.Context, *v1.EvaluateRequest) (*v1.EvaluateResponse, error)
 	// Bulk evaluate flags. Reduces round trips for page loads.
-	BulkEvaluate(context.Context, *connect.Request[v1.BulkEvaluateRequest]) (*connect.Response[v1.BulkEvaluateResponse], error)
+	BulkEvaluate(context.Context, *v1.BulkEvaluateRequest) (*v1.BulkEvaluateResponse, error)
 	// Evaluator health and degradation status.
-	Health(context.Context, *connect.Request[v1.HealthRequest]) (*connect.Response[v1.HealthResponse], error)
+	Health(context.Context, *v1.HealthRequest) (*v1.HealthResponse, error)
 	// Fetch state for a single flag. Called on-demand on cache miss.
-	GetFlagState(context.Context, *connect.Request[v1.GetFlagStateRequest]) (*connect.Response[v1.GetFlagStateResponse], error)
+	GetFlagState(context.Context, *v1.GetFlagStateRequest) (*v1.GetFlagStateResponse, error)
 	// Lightweight poll for killed flags only. Called every ~30s.
-	GetKilledFlags(context.Context, *connect.Request[v1.GetKilledFlagsRequest]) (*connect.Response[v1.GetKilledFlagsResponse], error)
+	GetKilledFlags(context.Context, *v1.GetKilledFlagsRequest) (*v1.GetKilledFlagsResponse, error)
 	// Fetch overrides for a specific entity. Called on cache miss.
-	GetOverrides(context.Context, *connect.Request[v1.GetOverridesRequest]) (*connect.Response[v1.GetOverridesResponse], error)
+	GetOverrides(context.Context, *v1.GetOverridesRequest) (*v1.GetOverridesResponse, error)
 }
 
-// NewFlagEvaluatorServiceHandler builds an HTTP handler from the service implementation. It returns
-// the path on which to mount the handler and the handler itself.
-//
-// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
-// and JSON codecs. They also support gzip compression.
-func NewFlagEvaluatorServiceHandler(svc FlagEvaluatorServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	flagEvaluatorServiceMethods := v1.File_pbflags_v1_evaluator_proto.Services().ByName("FlagEvaluatorService").Methods()
-	flagEvaluatorServiceEvaluateHandler := connect.NewUnaryHandler(
-		FlagEvaluatorServiceEvaluateProcedure,
-		svc.Evaluate,
-		connect.WithSchema(flagEvaluatorServiceMethods.ByName("Evaluate")),
-		connect.WithHandlerOptions(opts...),
+// RegisterFlagEvaluatorServiceHandler registers svc as the pbflags.v1.FlagEvaluatorService
+// implementation on server.
+func RegisterFlagEvaluatorServiceHandler(server *connect.Server, svc FlagEvaluatorServiceHandler) {
+	adapter := flagEvaluatorServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: flagEvaluatorServiceEvaluateSpec(), Handler: adapter.evaluate},
+		connect.Method{Spec: flagEvaluatorServiceBulkEvaluateSpec(), Handler: adapter.bulkEvaluate},
+		connect.Method{Spec: flagEvaluatorServiceHealthSpec(), Handler: adapter.health},
+		connect.Method{Spec: flagEvaluatorServiceGetFlagStateSpec(), Handler: adapter.getFlagState},
+		connect.Method{Spec: flagEvaluatorServiceGetKilledFlagsSpec(), Handler: adapter.getKilledFlags},
+		connect.Method{Spec: flagEvaluatorServiceGetOverridesSpec(), Handler: adapter.getOverrides},
 	)
-	flagEvaluatorServiceBulkEvaluateHandler := connect.NewUnaryHandler(
-		FlagEvaluatorServiceBulkEvaluateProcedure,
-		svc.BulkEvaluate,
-		connect.WithSchema(flagEvaluatorServiceMethods.ByName("BulkEvaluate")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagEvaluatorServiceHealthHandler := connect.NewUnaryHandler(
-		FlagEvaluatorServiceHealthProcedure,
-		svc.Health,
-		connect.WithSchema(flagEvaluatorServiceMethods.ByName("Health")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagEvaluatorServiceGetFlagStateHandler := connect.NewUnaryHandler(
-		FlagEvaluatorServiceGetFlagStateProcedure,
-		svc.GetFlagState,
-		connect.WithSchema(flagEvaluatorServiceMethods.ByName("GetFlagState")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagEvaluatorServiceGetKilledFlagsHandler := connect.NewUnaryHandler(
-		FlagEvaluatorServiceGetKilledFlagsProcedure,
-		svc.GetKilledFlags,
-		connect.WithSchema(flagEvaluatorServiceMethods.ByName("GetKilledFlags")),
-		connect.WithHandlerOptions(opts...),
-	)
-	flagEvaluatorServiceGetOverridesHandler := connect.NewUnaryHandler(
-		FlagEvaluatorServiceGetOverridesProcedure,
-		svc.GetOverrides,
-		connect.WithSchema(flagEvaluatorServiceMethods.ByName("GetOverrides")),
-		connect.WithHandlerOptions(opts...),
-	)
-	return "/pbflags.v1.FlagEvaluatorService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case FlagEvaluatorServiceEvaluateProcedure:
-			flagEvaluatorServiceEvaluateHandler.ServeHTTP(w, r)
-		case FlagEvaluatorServiceBulkEvaluateProcedure:
-			flagEvaluatorServiceBulkEvaluateHandler.ServeHTTP(w, r)
-		case FlagEvaluatorServiceHealthProcedure:
-			flagEvaluatorServiceHealthHandler.ServeHTTP(w, r)
-		case FlagEvaluatorServiceGetFlagStateProcedure:
-			flagEvaluatorServiceGetFlagStateHandler.ServeHTTP(w, r)
-		case FlagEvaluatorServiceGetKilledFlagsProcedure:
-			flagEvaluatorServiceGetKilledFlagsHandler.ServeHTTP(w, r)
-		case FlagEvaluatorServiceGetOverridesProcedure:
-			flagEvaluatorServiceGetOverridesHandler.ServeHTTP(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
 }
 
 // UnimplementedFlagEvaluatorServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedFlagEvaluatorServiceHandler struct{}
 
-func (UnimplementedFlagEvaluatorServiceHandler) Evaluate(context.Context, *connect.Request[v1.EvaluateRequest]) (*connect.Response[v1.EvaluateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagEvaluatorService.Evaluate is not implemented"))
+func (UnimplementedFlagEvaluatorServiceHandler) Evaluate(context.Context, *v1.EvaluateRequest) (*v1.EvaluateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagEvaluatorService.Evaluate is not implemented")
 }
 
-func (UnimplementedFlagEvaluatorServiceHandler) BulkEvaluate(context.Context, *connect.Request[v1.BulkEvaluateRequest]) (*connect.Response[v1.BulkEvaluateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagEvaluatorService.BulkEvaluate is not implemented"))
+func (UnimplementedFlagEvaluatorServiceHandler) BulkEvaluate(context.Context, *v1.BulkEvaluateRequest) (*v1.BulkEvaluateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagEvaluatorService.BulkEvaluate is not implemented")
 }
 
-func (UnimplementedFlagEvaluatorServiceHandler) Health(context.Context, *connect.Request[v1.HealthRequest]) (*connect.Response[v1.HealthResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagEvaluatorService.Health is not implemented"))
+func (UnimplementedFlagEvaluatorServiceHandler) Health(context.Context, *v1.HealthRequest) (*v1.HealthResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagEvaluatorService.Health is not implemented")
 }
 
-func (UnimplementedFlagEvaluatorServiceHandler) GetFlagState(context.Context, *connect.Request[v1.GetFlagStateRequest]) (*connect.Response[v1.GetFlagStateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagEvaluatorService.GetFlagState is not implemented"))
+func (UnimplementedFlagEvaluatorServiceHandler) GetFlagState(context.Context, *v1.GetFlagStateRequest) (*v1.GetFlagStateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagEvaluatorService.GetFlagState is not implemented")
 }
 
-func (UnimplementedFlagEvaluatorServiceHandler) GetKilledFlags(context.Context, *connect.Request[v1.GetKilledFlagsRequest]) (*connect.Response[v1.GetKilledFlagsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagEvaluatorService.GetKilledFlags is not implemented"))
+func (UnimplementedFlagEvaluatorServiceHandler) GetKilledFlags(context.Context, *v1.GetKilledFlagsRequest) (*v1.GetKilledFlagsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagEvaluatorService.GetKilledFlags is not implemented")
 }
 
-func (UnimplementedFlagEvaluatorServiceHandler) GetOverrides(context.Context, *connect.Request[v1.GetOverridesRequest]) (*connect.Response[v1.GetOverridesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("pbflags.v1.FlagEvaluatorService.GetOverrides is not implemented"))
+func (UnimplementedFlagEvaluatorServiceHandler) GetOverrides(context.Context, *v1.GetOverridesRequest) (*v1.GetOverridesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "pbflags.v1.FlagEvaluatorService.GetOverrides is not implemented")
+}
+
+type flagEvaluatorServiceClient struct {
+	client *connect.Client
+}
+
+func (c *flagEvaluatorServiceClient) Evaluate(ctx context.Context, req *v1.EvaluateRequest) (*v1.EvaluateResponse, error) {
+	var res v1.EvaluateResponse
+	if err := c.client.CallUnary(ctx, flagEvaluatorServiceEvaluateSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagEvaluatorServiceClient) BulkEvaluate(ctx context.Context, req *v1.BulkEvaluateRequest) (*v1.BulkEvaluateResponse, error) {
+	var res v1.BulkEvaluateResponse
+	if err := c.client.CallUnary(ctx, flagEvaluatorServiceBulkEvaluateSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagEvaluatorServiceClient) Health(ctx context.Context, req *v1.HealthRequest) (*v1.HealthResponse, error) {
+	var res v1.HealthResponse
+	if err := c.client.CallUnary(ctx, flagEvaluatorServiceHealthSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagEvaluatorServiceClient) GetFlagState(ctx context.Context, req *v1.GetFlagStateRequest) (*v1.GetFlagStateResponse, error) {
+	var res v1.GetFlagStateResponse
+	if err := c.client.CallUnary(ctx, flagEvaluatorServiceGetFlagStateSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagEvaluatorServiceClient) GetKilledFlags(ctx context.Context, req *v1.GetKilledFlagsRequest) (*v1.GetKilledFlagsResponse, error) {
+	var res v1.GetKilledFlagsResponse
+	if err := c.client.CallUnary(ctx, flagEvaluatorServiceGetKilledFlagsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *flagEvaluatorServiceClient) GetOverrides(ctx context.Context, req *v1.GetOverridesRequest) (*v1.GetOverridesResponse, error) {
+	var res v1.GetOverridesResponse
+	if err := c.client.CallUnary(ctx, flagEvaluatorServiceGetOverridesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type flagEvaluatorServiceHandler struct{ svc FlagEvaluatorServiceHandler }
+
+func (h flagEvaluatorServiceHandler) evaluate(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.EvaluateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Evaluate(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagEvaluatorServiceHandler) bulkEvaluate(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.BulkEvaluateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.BulkEvaluate(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagEvaluatorServiceHandler) health(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.HealthRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Health(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagEvaluatorServiceHandler) getFlagState(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetFlagStateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetFlagState(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagEvaluatorServiceHandler) getKilledFlags(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetKilledFlagsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetKilledFlags(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h flagEvaluatorServiceHandler) getOverrides(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetOverridesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetOverrides(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

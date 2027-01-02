@@ -7,7 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	examplepb "github.com/SpotlightGOV/pbflags/gen/example"
 	pbflagsv1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
 	"github.com/SpotlightGOV/pbflags/gen/pbflags/v1/pbflagsv1connect"
@@ -26,38 +27,47 @@ type captureHandler struct {
 	bulkResp    *pbflagsv1.BulkEvaluateResponse
 }
 
-func (h *captureHandler) Evaluate(_ context.Context, req *connect.Request[pbflagsv1.EvaluateRequest]) (*connect.Response[pbflagsv1.EvaluateResponse], error) {
-	h.lastContext = req.Msg.GetContext()
+func (h *captureHandler) Evaluate(_ context.Context, req *pbflagsv1.EvaluateRequest) (*pbflagsv1.EvaluateResponse, error) {
+	h.lastContext = req.GetContext()
 	resp := h.response
 	if resp == nil {
 		resp = &pbflagsv1.EvaluateResponse{
-			FlagId: req.Msg.FlagId,
+			FlagId: req.FlagId,
 			Source: pbflagsv1.EvaluationSource_EVALUATION_SOURCE_DEFAULT,
 		}
 	}
-	return connect.NewResponse(resp), nil
+	return resp, nil
 }
 
-func (h *captureHandler) BulkEvaluate(_ context.Context, req *connect.Request[pbflagsv1.BulkEvaluateRequest]) (*connect.Response[pbflagsv1.BulkEvaluateResponse], error) {
-	h.lastContext = req.Msg.GetContext()
+func (h *captureHandler) BulkEvaluate(_ context.Context, req *pbflagsv1.BulkEvaluateRequest) (*pbflagsv1.BulkEvaluateResponse, error) {
+	h.lastContext = req.GetContext()
 	if h.bulkResp != nil {
-		return connect.NewResponse(h.bulkResp), nil
+		return h.bulkResp, nil
 	}
-	evals := make([]*pbflagsv1.EvaluateResponse, len(req.Msg.FlagIds))
-	for i, id := range req.Msg.FlagIds {
+	evals := make([]*pbflagsv1.EvaluateResponse, len(req.FlagIds))
+	for i, id := range req.FlagIds {
 		evals[i] = &pbflagsv1.EvaluateResponse{
 			FlagId: id,
 			Source: pbflagsv1.EvaluationSource_EVALUATION_SOURCE_DEFAULT,
 		}
 	}
-	return connect.NewResponse(&pbflagsv1.BulkEvaluateResponse{Evaluations: evals}), nil
+	return &pbflagsv1.BulkEvaluateResponse{Evaluations: evals}, nil
+}
+
+func newServer(t *testing.T, handler pbflagsv1connect.FlagEvaluatorServiceHandler) *httptest.Server {
+	t.Helper()
+	server := connect.NewServer()
+	pbflagsv1connect.RegisterFlagEvaluatorServiceHandler(server, handler)
+	mux := http.NewServeMux()
+	connecthttp.Mount(mux, server)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
 }
 
 func setupTestServer(t *testing.T, handler *captureHandler) (pbflags.Evaluator, *captureHandler) {
 	t.Helper()
-	_, h := pbflagsv1connect.NewFlagEvaluatorServiceHandler(handler)
-	srv := httptest.NewServer(h)
-	t.Cleanup(srv.Close)
+	srv := newServer(t, handler)
 	eval := pbflags.Connect(http.DefaultClient, srv.URL, &examplepb.EvaluationContext{})
 	return eval, handler
 }
@@ -217,9 +227,7 @@ func TestConnect_BulkEvaluate_WithDimensions(t *testing.T) {
 
 func TestConnect_Evaluate_RPCError(t *testing.T) {
 	t.Parallel()
-	_, h := pbflagsv1connect.NewFlagEvaluatorServiceHandler(&errorHandler{})
-	srv := httptest.NewServer(h)
-	t.Cleanup(srv.Close)
+	srv := newServer(t, &errorHandler{})
 	eval := pbflags.Connect(http.DefaultClient, srv.URL, &examplepb.EvaluationContext{})
 
 	_, err := eval.Evaluate(context.Background(), "test/flag1")
@@ -233,9 +241,7 @@ func TestConnect_Evaluate_RPCError(t *testing.T) {
 
 func TestConnect_BulkEvaluate_RPCError(t *testing.T) {
 	t.Parallel()
-	_, h := pbflagsv1connect.NewFlagEvaluatorServiceHandler(&errorHandler{})
-	srv := httptest.NewServer(h)
-	t.Cleanup(srv.Close)
+	srv := newServer(t, &errorHandler{})
 	eval := pbflags.Connect(http.DefaultClient, srv.URL, &examplepb.EvaluationContext{})
 
 	_, err := eval.BulkEvaluate(context.Background(), []string{"a/1", "b/2"})
@@ -247,15 +253,35 @@ func TestConnect_BulkEvaluate_RPCError(t *testing.T) {
 	}
 }
 
+// Connect limits messages to 4 MiB by default; the client lifts that.
+func TestConnect_BulkEvaluate_LargeResponse(t *testing.T) {
+	t.Parallel()
+	large := strings.Repeat("x", 5<<20)
+	eval, _ := setupTestServer(t, &captureHandler{
+		bulkResp: &pbflagsv1.BulkEvaluateResponse{Evaluations: []*pbflagsv1.EvaluateResponse{{
+			FlagId: "a/1",
+			Value:  &pbflagsv1.FlagValue{Value: &pbflagsv1.FlagValue_StringValue{StringValue: large}},
+		}}},
+	})
+
+	results, err := eval.BulkEvaluate(context.Background(), []string{"a/1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(results[0].Value.GetStringValue()); got != len(large) {
+		t.Errorf("value length: got %d, want %d", got, len(large))
+	}
+}
+
 // errorHandler always returns errors for Evaluate and BulkEvaluate.
 type errorHandler struct {
 	pbflagsv1connect.UnimplementedFlagEvaluatorServiceHandler
 }
 
-func (h *errorHandler) Evaluate(context.Context, *connect.Request[pbflagsv1.EvaluateRequest]) (*connect.Response[pbflagsv1.EvaluateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnavailable, nil)
+func (h *errorHandler) Evaluate(context.Context, *pbflagsv1.EvaluateRequest) (*pbflagsv1.EvaluateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnavailable, "")
 }
 
-func (h *errorHandler) BulkEvaluate(context.Context, *connect.Request[pbflagsv1.BulkEvaluateRequest]) (*connect.Response[pbflagsv1.BulkEvaluateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnavailable, nil)
+func (h *errorHandler) BulkEvaluate(context.Context, *pbflagsv1.BulkEvaluateRequest) (*pbflagsv1.BulkEvaluateResponse, error) {
+	return nil, connect.NewError(connect.CodeUnavailable, "")
 }

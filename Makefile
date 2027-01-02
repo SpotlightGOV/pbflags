@@ -3,8 +3,9 @@
 .DEFAULT_GOAL := help
 
 # Dev tools live in their own module so their Go version and dependencies
-# don't reach people who import pbflags. Playwright is the exception: the e2e
-# tests import it, so it stays in the root go.mod.
+# don't reach people who import pbflags. Playwright and protoc-gen-connect-go
+# are the exceptions: the code imports their modules, so they stay in the root
+# go.mod.
 TOOL := go tool -modfile=tools/go.mod
 
 ## help: Show this help message.
