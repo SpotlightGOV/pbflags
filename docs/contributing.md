@@ -39,6 +39,8 @@ go test -count=1 -p 1 ./...
 
 The `-p 1` flag is important: several packages share the same database and running them in parallel can deadlock or flake. The `Makefile` `test` target runs `go test ./...` without `-p 1` — prefer the command above for a reliable full run.
 
+CI adds `-race`, which fails a test if goroutines access the same data unsafely. Add it when you change concurrent code.
+
 Integration tests use testcontainers to start PostgreSQL automatically (requires Docker).
 
 ### E2E browser tests

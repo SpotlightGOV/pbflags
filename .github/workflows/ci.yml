@@ -38,7 +38,7 @@ jobs:
       - uses: bufbuild/buf-setup-action@v1
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-      - run: go test -p 1 ./...
+      - run: go test -race -p 1 ./...
 
   e2e:
     runs-on: ubuntu-latest
