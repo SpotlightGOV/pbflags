@@ -100,6 +100,13 @@ func TestMain(m *testing.M) {
 // startProxy runs pbflags-evaluator --upstream, and returns its URL.
 func startProxy(t *testing.T, upstream string, args ...string) string {
 	t.Helper()
+	url, _ := startProxyProcess(t, upstream, args...)
+	return url
+}
+
+// startProxyProcess is startProxy for tests that also need the process.
+func startProxyProcess(t *testing.T, upstream string, args ...string) (string, *exec.Cmd) {
+	t.Helper()
 	bin, err := buildEvaluator()
 	require.NoError(t, err)
 
@@ -125,7 +132,7 @@ func startProxy(t *testing.T, upstream string, args ...string) string {
 		resp.Body.Close()
 		return resp.StatusCode == http.StatusOK
 	}, 10*time.Second, 20*time.Millisecond, "proxy did not start")
-	return url
+	return url, cmd
 }
 
 // setInternalOnly gives the flag the value "internal" for internal users and
