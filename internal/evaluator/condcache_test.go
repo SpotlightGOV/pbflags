@@ -1,6 +1,7 @@
 package evaluator
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -150,4 +151,24 @@ func TestParseDimMeta(t *testing.T) {
 func TestParseDimMeta_Nil(t *testing.T) {
 	require.Nil(t, ParseDimMeta(nil))
 	require.Nil(t, ParseDimMeta([]byte{}))
+}
+
+// pb-2j7h: the cache must hold as many results as it is configured for.
+func TestConditionCache_HoldsConfiguredNumberOfResults(t *testing.T) {
+	const size = 1_000
+	cc, err := NewConditionCache(size)
+	require.NoError(t, err)
+	t.Cleanup(cc.Close)
+	for i := range size {
+		cc.SetNoMatch(strconv.Itoa(i))
+	}
+	cc.Wait()
+
+	held := 0
+	for i := range size {
+		if _, _, found := cc.Get(strconv.Itoa(i)); found {
+			held++
+		}
+	}
+	require.Equal(t, size, held)
 }

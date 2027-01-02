@@ -40,6 +40,8 @@ func NewConditionCache(maxEntries int64) (*ConditionCache, error) {
 		NumCounters: maxEntries * 10,
 		MaxCost:     maxEntries,
 		BufferItems: 64,
+		// Count entries only. Otherwise ristretto adds 56 to the cost of each.
+		IgnoreInternalCost: true,
 	})
 	if err != nil {
 		return nil, err
