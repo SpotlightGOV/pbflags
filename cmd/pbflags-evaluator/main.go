@@ -265,12 +265,17 @@ func run(cfg evaluator.Config, logger *slog.Logger) error {
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 
+	shutdownDone := make(chan struct{})
 	go func() {
+		defer close(shutdownDone)
 		sig := <-sigCh
+		signal.Stop(sigCh) // a second signal ends the process at once
 		logger.Info("shutting down", "signal", sig.String())
 		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer shutdownCancel()
-		httpServer.Shutdown(shutdownCtx)
+		if err := httpServer.Shutdown(shutdownCtx); err != nil {
+			logger.Warn("requests still running at shutdown", "error", err)
+		}
 		cancel()
 	}()
 
@@ -278,5 +283,8 @@ func run(cfg evaluator.Config, logger *slog.Logger) error {
 	if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		return fmt.Errorf("serve: %w", err)
 	}
+	// ListenAndServe returns when shutdown begins. Wait for running requests to
+	// finish before the deferred calls close what they use.
+	<-shutdownDone
 	return nil
 }
