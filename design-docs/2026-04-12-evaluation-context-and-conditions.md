@@ -577,6 +577,11 @@ state where some flags are config-driven and others are DB-driven.
 
 **Condition evaluation flow:**
 
+> **Update, January 2027:** condition results are not cached. The cache in steps
+> 4 and 5 was written but never connected, and was removed because it would save
+> only about a microsecond per evaluation. Sync still writes `dimension_metadata`,
+> but the evaluator no longer reads it.
+
 ```
 Evaluator receives: (flag_id, Any context)
 

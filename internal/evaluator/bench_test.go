@@ -13,7 +13,6 @@ import (
 
 	example "github.com/SpotlightGOV/pbflags/gen/example"
 	pbflagsv1 "github.com/SpotlightGOV/pbflags/gen/pbflags/v1"
-	"github.com/SpotlightGOV/pbflags/internal/celenv"
 )
 
 // --- Helpers for benchmarks ---
@@ -304,115 +303,6 @@ func BenchmarkEvaluateWithContext_LaunchOverride(b *testing.B) {
 	}
 }
 
-// BenchmarkEvaluateWithContext_ConditionCacheHit measures the condition cache
-// hit path (fastest path for conditional flags).
-func BenchmarkEvaluateWithContext_ConditionCacheHit(b *testing.B) {
-	ce := benchCondEval(b)
-	cache := benchCache(b)
-	condCache, err := NewConditionCache(10_000)
-	if err != nil {
-		b.Fatal(err)
-	}
-	b.Cleanup(condCache.Close)
-
-	conds := ce.CompileConditions("bench/condcache", mustMarshalConditionsB(b, []*pbflagsv1.CompiledCondition{
-		{Cel: `ctx.plan == PlanLevel.ENTERPRISE`, Value: stringFlagValueBytesB(b, "enterprise")},
-		{Cel: "", Value: stringFlagValueBytesB(b, "default")},
-	}))
-
-	cache.SetFlagState(&CachedFlagState{
-		FlagID:     "bench/condcache",
-		State:      pbflagsv1.State_STATE_ENABLED,
-		Conditions: conds,
-	})
-	cache.WaitAll()
-
-	eval := benchEvaluator(b, cache, &stubFetcher{},
-		WithConditionEvaluator(ce),
-		WithConditionCache(condCache),
-	)
-	evalCtx := &example.EvaluationContext{Plan: example.PlanLevel_PLAN_LEVEL_ENTERPRISE}
-	ctx := context.Background()
-
-	// Prime the condition cache.
-	eval.EvaluateWithContext(ctx, "bench/condcache", evalCtx)
-	condCache.Wait()
-
-	b.ResetTimer()
-	for range b.N {
-		val, src := eval.EvaluateWithContext(ctx, "bench/condcache", evalCtx)
-		_ = val
-		_ = src
-	}
-}
-
-// BenchmarkEvaluateWithContext_ConditionCacheMiss_VaryingContexts measures
-// condition cache behavior with diverse contexts (bounded by dimension
-// classification, simulating real traffic).
-func BenchmarkEvaluateWithContext_ConditionCacheMiss_VaryingContexts(b *testing.B) {
-	ce := benchCondEval(b)
-	cache := benchCache(b)
-	condCache, err := NewConditionCache(100_000)
-	if err != nil {
-		b.Fatal(err)
-	}
-	b.Cleanup(condCache.Close)
-
-	conds := ce.CompileConditions("bench/vary", mustMarshalConditionsB(b, []*pbflagsv1.CompiledCondition{
-		{Cel: `ctx.plan == PlanLevel.ENTERPRISE`, Value: stringFlagValueBytesB(b, "enterprise")},
-		{Cel: "", Value: stringFlagValueBytesB(b, "default")},
-	}))
-
-	dimMeta := CachedDimMeta{
-		"plan": &celenv.DimensionMeta{
-			Classification: celenv.FiniteFilterDistinct,
-			LiteralSet:     []string{"1", "2", "3"},
-		},
-	}
-
-	cache.SetFlagState(&CachedFlagState{
-		FlagID:     "bench/vary",
-		State:      pbflagsv1.State_STATE_ENABLED,
-		Conditions: conds,
-		DimMeta:    dimMeta,
-	})
-	cache.WaitAll()
-
-	eval := benchEvaluator(b, cache, &stubFetcher{},
-		WithConditionEvaluator(ce),
-		WithConditionCache(condCache),
-	)
-
-	// Pre-build contexts with distinct plans (bounded cardinality → cache reuse).
-	plans := []example.PlanLevel{
-		example.PlanLevel_PLAN_LEVEL_ENTERPRISE,
-		example.PlanLevel_PLAN_LEVEL_PRO,
-		example.PlanLevel_PLAN_LEVEL_FREE,
-	}
-	contexts := make([]*example.EvaluationContext, 1000)
-	for i := range contexts {
-		contexts[i] = &example.EvaluationContext{
-			Plan:   plans[i%3],
-			UserId: fmt.Sprintf("user-%d", i),
-		}
-	}
-
-	// Prime cache with all distinct plan values.
-	ctx := context.Background()
-	for _, ec := range contexts[:3] {
-		eval.EvaluateWithContext(ctx, "bench/vary", ec)
-	}
-	condCache.Wait()
-
-	b.ResetTimer()
-	for i := range b.N {
-		ec := contexts[i%len(contexts)]
-		val, src := eval.EvaluateWithContext(ctx, "bench/vary", ec)
-		_ = val
-		_ = src
-	}
-}
-
 // BenchmarkHashBucket measures the raw hash function.
 func BenchmarkHashBucket(b *testing.B) {
 	for range b.N {
@@ -429,59 +319,6 @@ func BenchmarkHashBucket_VaryingInputs(b *testing.B) {
 	b.ResetTimer()
 	for i := range b.N {
 		_ = HashBucket("bench-launch", users[i%len(users)])
-	}
-}
-
-// BenchmarkBuildCacheKey measures cache key construction with dimension metadata.
-func BenchmarkBuildCacheKey(b *testing.B) {
-	meta := CachedDimMeta{
-		"plan": &celenv.DimensionMeta{
-			Classification: celenv.FiniteFilterDistinct,
-			LiteralSet:     []string{"1", "2", "3"},
-		},
-		"is_internal": &celenv.DimensionMeta{
-			Classification: celenv.FiniteFilterUniform,
-			LiteralSet:     []string{"true"},
-		},
-		"user_id": &celenv.DimensionMeta{
-			Classification: celenv.Unbounded,
-		},
-	}
-
-	evalCtx := &example.EvaluationContext{
-		Plan:       example.PlanLevel_PLAN_LEVEL_PRO,
-		IsInternal: true,
-		UserId:     "user-42",
-	}
-
-	b.ResetTimer()
-	for range b.N {
-		_ = BuildCacheKey("bench/flag", 1, meta, evalCtx)
-	}
-}
-
-// BenchmarkBuildCacheKey_WithLaunches measures cache key with launch components.
-func BenchmarkBuildCacheKey_WithLaunches(b *testing.B) {
-	meta := CachedDimMeta{
-		"plan": &celenv.DimensionMeta{
-			Classification: celenv.FiniteFilterDistinct,
-			LiteralSet:     []string{"1", "2", "3"},
-		},
-	}
-
-	launches := []CachedLaunch{
-		{LaunchID: "launch-1", Dimension: "user_id", RampPct: 50},
-		{LaunchID: "launch-2", Dimension: "user_id", RampPct: 25},
-	}
-
-	evalCtx := &example.EvaluationContext{
-		Plan:   example.PlanLevel_PLAN_LEVEL_PRO,
-		UserId: "user-42",
-	}
-
-	b.ResetTimer()
-	for range b.N {
-		_ = BuildCacheKey("bench/flag", 1, meta, evalCtx, launches...)
 	}
 }
 

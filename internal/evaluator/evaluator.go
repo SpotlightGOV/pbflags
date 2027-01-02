@@ -27,7 +27,6 @@ type Fetcher interface {
 // Prometheus counters for per-flag observability instead.
 type Evaluator struct {
 	cache           *CacheStore
-	condCache       *ConditionCache // nil when condition caching is not configured
 	fetcher         Fetcher
 	condEval        *ConditionEvaluator // nil when conditions are not configured
 	logger          *slog.Logger
@@ -56,20 +55,6 @@ func WithFetchTimeout(d time.Duration) EvaluatorOption {
 // WithConditionEvaluator enables CEL condition evaluation.
 func WithConditionEvaluator(ce *ConditionEvaluator) EvaluatorOption {
 	return func(e *Evaluator) { e.condEval = ce }
-}
-
-// WithConditionCache sets the cache for condition evaluation results.
-func WithConditionCache(cc *ConditionCache) EvaluatorOption {
-	return func(e *Evaluator) { e.condCache = cc }
-}
-
-// setFlagState writes to the cache store and invalidates any condition
-// cache entries for the flag (bumps version so old keys become unreachable).
-func (e *Evaluator) setFlagState(state *CachedFlagState) {
-	e.cache.SetFlagState(state)
-	if e.condCache != nil && len(state.Conditions) > 0 {
-		e.condCache.InvalidateFlag(state.FlagID)
-	}
 }
 
 // NewEvaluator creates an Evaluator.
@@ -103,7 +88,7 @@ func (e *Evaluator) Evaluate(ctx context.Context, flagID, entityID string) (valu
 	if e.inlineKillCheck {
 		fetched, err := e.fetcher.FetchFlagState(ctx, flagID)
 		if err == nil && fetched != nil {
-			e.setFlagState(fetched)
+			e.cache.SetFlagState(fetched)
 			if fetched.State == pbflagsv1.State_STATE_KILLED {
 				e.metrics.evalKilled.Inc()
 				return nil, pbflagsv1.EvaluationSource_EVALUATION_SOURCE_KILLED
@@ -144,41 +129,16 @@ func (e *Evaluator) EvaluateWithContext(ctx context.Context, flagID string, eval
 		return val, src
 	}
 
-	// 3. Conditions (with inline launch overrides) — check cache, then evaluate CEL chain.
+	// 3. Conditions (with inline launch overrides) — evaluate the CEL chain.
 	//    When evalCtx is nil, CEL conditions are skipped but "otherwise" (static
 	//    value) clauses still match — this is required for flags configured with
 	//    only `value:` in YAML and no conditions.
+	//    Results aren't cached: a chain takes a microsecond or two, which a
+	//    cache lookup barely improves on.
 	if state != nil && len(state.Conditions) > 0 && e.condEval != nil {
-		var version uint64
-		if e.condCache != nil {
-			version = e.condCache.FlagVersion(flagID)
-		}
-		// Skip the condition cache when live overrides are present. Overrides
-		// can change the resolved value without bumping the flag version,
-		// and conflating two callers (one before, one after an override edit)
-		// would serve stale results until the next flag refresh.
-		useCondCache := e.condCache != nil && len(state.ConditionOverrides) == 0
-		cacheKey := BuildCacheKey(flagID, version, state.DimMeta, evalCtx, state.Launches...)
-
-		if useCondCache {
-			if cached, noMatch, ok := e.condCache.Get(cacheKey); ok {
-				e.metrics.cacheHitConditions.Inc()
-				if noMatch {
-					// Fall through to static-default override / default below.
-					return e.applyStaticDefaultOverride(state, val, src)
-				}
-				e.metrics.evalCached.Inc()
-				return cached, pbflagsv1.EvaluationSource_EVALUATION_SOURCE_CACHED
-			}
-			e.metrics.cacheMissConditions.Inc()
-		}
-
 		result := e.condEval.EvaluateConditionsWithOverrides(flagID, state.Conditions, evalCtx, state.ConditionOverrides, state.Launches...)
 
 		if result.Value != nil {
-			if useCondCache {
-				e.condCache.Set(cacheKey, result.Value)
-			}
 			if result.LaunchHit {
 				e.metrics.evalLaunch.Inc()
 				return result.Value, pbflagsv1.EvaluationSource_EVALUATION_SOURCE_LAUNCH
@@ -189,10 +149,6 @@ func (e *Evaluator) EvaluateWithContext(ctx context.Context, flagID string, eval
 			}
 			e.metrics.evalCondition.Inc()
 			return result.Value, pbflagsv1.EvaluationSource_EVALUATION_SOURCE_CONDITION
-		}
-		// No condition matched — cache the no-match to avoid re-evaluation.
-		if useCondCache {
-			e.condCache.SetNoMatch(cacheKey)
 		}
 	}
 
@@ -252,7 +208,7 @@ func (e *Evaluator) resolveGlobalWithState(
 		return nil, nil, pbflagsv1.EvaluationSource_EVALUATION_SOURCE_DEFAULT
 	}
 	if fetched != nil {
-		e.setFlagState(fetched)
+		e.cache.SetFlagState(fetched)
 	}
 	val, src := e.evalFlagState(fetched)
 	return fetched, val, src
@@ -339,7 +295,7 @@ func (e *Evaluator) backgroundRefreshFlag(flagID string) {
 				return nil, err
 			}
 			if fetched != nil {
-				e.setFlagState(fetched)
+				e.cache.SetFlagState(fetched)
 			}
 			e.metrics.bgRefreshOK.Inc()
 			return nil, nil

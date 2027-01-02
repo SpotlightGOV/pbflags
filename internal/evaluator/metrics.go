@@ -31,12 +31,10 @@ type Metrics struct {
 	evalCached            prometheus.Counter
 	evalStale             prometheus.Counter
 
-	cacheHitKillSet    prometheus.Counter
-	cacheHitFlags      prometheus.Counter
-	cacheHitConditions prometheus.Counter
+	cacheHitKillSet prometheus.Counter
+	cacheHitFlags   prometheus.Counter
 
-	cacheMissFlags      prometheus.Counter
-	cacheMissConditions prometheus.Counter
+	cacheMissFlags prometheus.Counter
 
 	bgRefreshOK  prometheus.Counter
 	bgRefreshErr prometheus.Counter
@@ -127,10 +125,8 @@ func (m *Metrics) curryCounters() {
 
 	m.cacheHitKillSet = m.CacheHitsTotal.WithLabelValues("kill_set")
 	m.cacheHitFlags = m.CacheHitsTotal.WithLabelValues("flags")
-	m.cacheHitConditions = m.CacheHitsTotal.WithLabelValues("conditions")
 
 	m.cacheMissFlags = m.CacheMissesTotal.WithLabelValues("flags")
-	m.cacheMissConditions = m.CacheMissesTotal.WithLabelValues("conditions")
 
 	m.bgRefreshOK = m.BackgroundRefreshes.WithLabelValues("flags", "ok")
 	m.bgRefreshErr = m.BackgroundRefreshes.WithLabelValues("flags", "error")

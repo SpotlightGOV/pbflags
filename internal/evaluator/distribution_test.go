@@ -171,9 +171,6 @@ func TestEvaluateWithContext_FullPrecedenceDistribution(t *testing.T) {
 
 	ce := testEvaluator(t)
 	cache := newTestCache(t)
-	condCache, err := NewConditionCache(10_000)
-	require.NoError(t, err)
-	t.Cleanup(condCache.Close)
 
 	conds := ce.CompileConditions("prec-flag", mustMarshalConditions(t, []*pbflagsv1.CompiledCondition{
 		{
@@ -201,7 +198,6 @@ func TestEvaluateWithContext_FullPrecedenceDistribution(t *testing.T) {
 
 	eval := NewEvaluator(cache, fetcher, slog.Default(), NewNoopMetrics(),
 		WithConditionEvaluator(ce),
-		WithConditionCache(condCache),
 	)
 
 	const n = 10_000
@@ -223,19 +219,10 @@ func TestEvaluateWithContext_FullPrecedenceDistribution(t *testing.T) {
 	total := float64(n)
 	launchRatio := float64(sources[pbflagsv1.EvaluationSource_EVALUATION_SOURCE_LAUNCH]) / total
 	condRatio := float64(sources[pbflagsv1.EvaluationSource_EVALUATION_SOURCE_CONDITION]) / total
-	cachedRatio := float64(sources[pbflagsv1.EvaluationSource_EVALUATION_SOURCE_CACHED]) / total
 
-	// Launch hits: ~25% of total (50% internal × 50% ramp).
-	// But condition cache means subsequent identical contexts return CACHED.
-	// With 10K unique user_ids, cache hits will be low on first pass.
-	combinedCondLaunch := launchRatio + condRatio + cachedRatio
-	require.InDelta(t, 1.0, combinedCondLaunch, 0.01,
-		"all evaluations should resolve to condition, launch, or cached; got launch=%.2f%% cond=%.2f%% cached=%.2f%%",
-		launchRatio*100, condRatio*100, cachedRatio*100)
-
-	t.Logf("sources: launch=%.1f%% condition=%.1f%% cached=%.1f%% default=%.1f%%",
-		launchRatio*100, condRatio*100, cachedRatio*100,
-		float64(sources[pbflagsv1.EvaluationSource_EVALUATION_SOURCE_DEFAULT])/total*100)
+	require.InDelta(t, 0.25, launchRatio, 0.03, "50%% internal × 50%% ramp")
+	require.InDelta(t, 1.0, launchRatio+condRatio, 0.0001,
+		"all evaluations should resolve to a condition or launch; got %v", sources)
 }
 
 // TestHashBucket_ChiSquared performs a chi-squared goodness-of-fit test on
@@ -381,87 +368,13 @@ func TestLaunchDistribution_RampSweep(t *testing.T) {
 	}
 }
 
-// TestEvaluateWithContext_ConditionCacheEffectiveness evaluates the same set
-// of contexts twice and verifies that the second pass is served entirely
-// from the condition cache.
-func TestEvaluateWithContext_ConditionCacheEffectiveness(t *testing.T) {
+// TestEvaluateWithContext_UsesUpdatedConditions verifies that new conditions
+// take effect as soon as the flag state is refreshed.
+func TestEvaluateWithContext_UsesUpdatedConditions(t *testing.T) {
 	t.Parallel()
 
 	ce := testEvaluator(t)
 	cache := newTestCache(t)
-	condCache, err := NewConditionCache(10_000)
-	require.NoError(t, err)
-	t.Cleanup(condCache.Close)
-
-	conds := ce.CompileConditions("cache-flag", mustMarshalConditions(t, []*pbflagsv1.CompiledCondition{
-		{Cel: `ctx.plan == PlanLevel.ENTERPRISE`, Value: stringFlagValueBytes(t, "enterprise")},
-		{Cel: "", Value: stringFlagValueBytes(t, "default")},
-	}))
-	require.NotNil(t, conds)
-
-	fetcher := &stubFetcher{
-		flagState: &CachedFlagState{
-			FlagID:     "cache-flag",
-			State:      pbflagsv1.State_STATE_ENABLED,
-			Conditions: conds,
-		},
-	}
-
-	eval := NewEvaluator(cache, fetcher, slog.Default(), NewNoopMetrics(),
-		WithConditionEvaluator(ce),
-		WithConditionCache(condCache),
-	)
-
-	contexts := []*example.EvaluationContext{
-		{Plan: example.PlanLevel_PLAN_LEVEL_ENTERPRISE, UserId: "u1"},
-		{Plan: example.PlanLevel_PLAN_LEVEL_PRO, UserId: "u2"},
-		{Plan: example.PlanLevel_PLAN_LEVEL_FREE, UserId: "u3"},
-	}
-
-	// Warm up: evaluate each context multiple times so Ristretto's TinyLFU
-	// admission policy admits the entries (first Set may be rejected).
-	for range 5 {
-		for _, ec := range contexts {
-			eval.EvaluateWithContext(context.Background(), "cache-flag", ec)
-		}
-		condCache.Wait()
-	}
-
-	// Record values for comparison.
-	firstPassValues := make([]string, len(contexts))
-	for i, ec := range contexts {
-		val, _ := eval.EvaluateWithContext(context.Background(), "cache-flag", ec)
-		if val != nil {
-			firstPassValues[i] = val.GetStringValue()
-		}
-	}
-
-	// Verification pass — should hit condition cache.
-	cachedCount := 0
-	for i, ec := range contexts {
-		val, src := eval.EvaluateWithContext(context.Background(), "cache-flag", ec)
-		if src == pbflagsv1.EvaluationSource_EVALUATION_SOURCE_CACHED {
-			cachedCount++
-			if val != nil {
-				require.Equal(t, firstPassValues[i], val.GetStringValue(),
-					"context %d: cached value should match first pass", i)
-			}
-		}
-	}
-	require.Equal(t, len(contexts), cachedCount,
-		"all contexts should be served from condition cache after warm-up")
-}
-
-// TestEvaluateWithContext_ConditionCacheInvalidation verifies that updating
-// flag state invalidates the condition cache, forcing re-evaluation.
-func TestEvaluateWithContext_ConditionCacheInvalidation(t *testing.T) {
-	t.Parallel()
-
-	ce := testEvaluator(t)
-	cache := newTestCache(t)
-	condCache, err := NewConditionCache(10_000)
-	require.NoError(t, err)
-	t.Cleanup(condCache.Close)
 
 	conds := ce.CompileConditions("inv-flag", mustMarshalConditions(t, []*pbflagsv1.CompiledCondition{
 		{Cel: "", Value: stringFlagValueBytes(t, "v1")},
@@ -478,20 +391,13 @@ func TestEvaluateWithContext_ConditionCacheInvalidation(t *testing.T) {
 
 	eval := NewEvaluator(cache, fetcher, slog.Default(), NewNoopMetrics(),
 		WithConditionEvaluator(ce),
-		WithConditionCache(condCache),
 	)
 
 	ec := &example.EvaluationContext{UserId: "user-1"}
 
-	// First eval populates cache.
 	val, src := eval.EvaluateWithContext(context.Background(), "inv-flag", ec)
 	require.Equal(t, "v1", val.GetStringValue())
 	require.Equal(t, pbflagsv1.EvaluationSource_EVALUATION_SOURCE_CONDITION, src)
-	condCache.Wait()
-
-	// Second eval hits cache.
-	_, src = eval.EvaluateWithContext(context.Background(), "inv-flag", ec)
-	require.Equal(t, pbflagsv1.EvaluationSource_EVALUATION_SOURCE_CACHED, src)
 
 	// Update flag state with new conditions.
 	newConds := ce.CompileConditions("inv-flag", mustMarshalConditions(t, []*pbflagsv1.CompiledCondition{
@@ -504,19 +410,12 @@ func TestEvaluateWithContext_ConditionCacheInvalidation(t *testing.T) {
 		State:      pbflagsv1.State_STATE_ENABLED,
 		Conditions: newConds,
 	}
-	eval.setFlagState(newState)
 	fetcher.flagState = newState
-	cache.WaitAll()
+	cache.FlushAll()
 
-	// Flush hot cache to force re-fetch.
-	cache.FlushHot()
-	cache.WaitAll()
-
-	// Third eval should NOT be cached (version bumped).
 	val, src = eval.EvaluateWithContext(context.Background(), "inv-flag", ec)
-	require.NotEqual(t, pbflagsv1.EvaluationSource_EVALUATION_SOURCE_CACHED, src,
-		"should not be cached after invalidation")
 	require.Equal(t, "v2", val.GetStringValue())
+	require.Equal(t, pbflagsv1.EvaluationSource_EVALUATION_SOURCE_CONDITION, src)
 }
 
 // TestHashBucket_Avalanche verifies that small input changes produce well-
