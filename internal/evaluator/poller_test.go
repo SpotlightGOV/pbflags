@@ -4,29 +4,49 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 )
 
-// fakeKillFetcher implements KillFetcher for testing.
+// fakeKillFetcher implements KillFetcher for testing. The poller calls it from
+// its own goroutine, so tests must go through set and waitForPoll.
 type fakeKillFetcher struct {
-	ks      *KillSet
-	err     error
-	calls   int
-	callsCh chan struct{} // signaled on each call
+	mu    sync.Mutex
+	ks    *KillSet
+	err   error
+	calls int
 }
 
 func (f *fakeKillFetcher) GetKilledFlags(_ context.Context) (*KillSet, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.calls++
-	if f.callsCh != nil {
-		select {
-		case f.callsCh <- struct{}{}:
-		default:
-		}
-	}
 	return f.ks, f.err
+}
+
+// set changes what later polls get.
+func (f *fakeKillFetcher) set(ks *KillSet, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ks, f.err = ks, err
+}
+
+func (f *fakeKillFetcher) callCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls
+}
+
+// waitForPoll waits until a poll that started after this call has finished.
+// Polls don't overlap, so the start of a second one means the first is done.
+func (f *fakeKillFetcher) waitForPoll(t *testing.T) {
+	t.Helper()
+	start := f.callCount()
+	require.Eventually(t, func() bool { return f.callCount() >= start+2 },
+		5*time.Second, time.Millisecond, "poller stopped polling")
 }
 
 func TestKillPoller_InitialPoll(t *testing.T) {
@@ -52,7 +72,7 @@ func TestKillPoller_InitialPoll(t *testing.T) {
 	cancel()
 	<-done
 
-	require.GreaterOrEqual(t, fetcher.calls, 1, "poller should call fetcher at least once on start")
+	require.GreaterOrEqual(t, fetcher.callCount(), 1, "poller should call fetcher at least once on start")
 	require.True(t, cache.GetKillSet().IsKilled("flag/1"), "cache should contain killed flag after initial poll")
 }
 
@@ -61,11 +81,9 @@ func TestKillPoller_PreservesLastKnownOnFailure(t *testing.T) {
 
 	cache := newTestCache(t)
 	tracker := NewHealthTracker(NewNoopMetrics())
-	callsCh := make(chan struct{}, 10)
 
 	fetcher := &fakeKillFetcher{
-		ks:      &KillSet{FlagIDs: map[string]struct{}{"flag/1": {}}},
-		callsCh: callsCh,
+		ks: &KillSet{FlagIDs: map[string]struct{}{"flag/1": {}}},
 	}
 
 	poller := NewKillPoller(fetcher, cache, tracker, 20*time.Millisecond, 5*time.Second, slog.Default(), NewNoopMetrics())
@@ -78,16 +96,13 @@ func TestKillPoller_PreservesLastKnownOnFailure(t *testing.T) {
 	}()
 
 	// Wait for initial successful poll.
-	<-callsCh
-	time.Sleep(10 * time.Millisecond) // let cache update complete
+	fetcher.waitForPoll(t)
 
 	// Now make fetcher fail.
-	fetcher.err = errors.New("connection refused")
-	fetcher.ks = nil
+	fetcher.set(nil, errors.New("connection refused"))
 
 	// Wait for at least one failed poll.
-	<-callsCh
-	time.Sleep(10 * time.Millisecond)
+	fetcher.waitForPoll(t)
 
 	cancel()
 	<-done
@@ -131,11 +146,9 @@ func TestKillPoller_UpdatesCacheOnSuccess(t *testing.T) {
 
 	cache := newTestCache(t)
 	tracker := NewHealthTracker(NewNoopMetrics())
-	callsCh := make(chan struct{}, 10)
 
 	fetcher := &fakeKillFetcher{
-		ks:      &KillSet{FlagIDs: map[string]struct{}{"flag/1": {}}},
-		callsCh: callsCh,
+		ks: &KillSet{FlagIDs: map[string]struct{}{"flag/1": {}}},
 	}
 
 	poller := NewKillPoller(fetcher, cache, tracker, 20*time.Millisecond, 5*time.Second, slog.Default(), NewNoopMetrics())
@@ -148,16 +161,14 @@ func TestKillPoller_UpdatesCacheOnSuccess(t *testing.T) {
 	}()
 
 	// Wait for first poll.
-	<-callsCh
-	time.Sleep(10 * time.Millisecond)
+	fetcher.waitForPoll(t)
 	require.True(t, cache.GetKillSet().IsKilled("flag/1"))
 
 	// Update kill set.
-	fetcher.ks = &KillSet{FlagIDs: map[string]struct{}{"flag/2": {}}}
+	fetcher.set(&KillSet{FlagIDs: map[string]struct{}{"flag/2": {}}}, nil)
 
 	// Wait for next poll.
-	<-callsCh
-	time.Sleep(10 * time.Millisecond)
+	fetcher.waitForPoll(t)
 
 	cancel()
 	<-done
