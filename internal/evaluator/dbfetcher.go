@@ -58,14 +58,13 @@ func (f *DBFetcher) FetchFlagState(ctx context.Context, flagID string) (*CachedF
 	var killedAt *time.Time
 	var archivedAt *time.Time
 	var conditionsJSON []byte
-	var dimMetaJSON []byte
 	var celVersion *string
 	var defaultValueBytes []byte
 
 	err := f.pool.QueryRow(ctx, `
-		SELECT killed_at, archived_at, conditions, dimension_metadata, cel_version, default_value
+		SELECT killed_at, archived_at, conditions, cel_version, default_value
 		FROM feature_flags.flags
-		WHERE flag_id = $1`, flagID).Scan(&killedAt, &archivedAt, &conditionsJSON, &dimMetaJSON, &celVersion, &defaultValueBytes)
+		WHERE flag_id = $1`, flagID).Scan(&killedAt, &archivedAt, &conditionsJSON, &celVersion, &defaultValueBytes)
 	if err == pgx.ErrNoRows {
 		f.tracker.RecordSuccess()
 		return nil, nil
@@ -87,7 +86,6 @@ func (f *DBFetcher) FetchFlagState(ctx context.Context, flagID string) (*CachedF
 	}
 	if f.condEval != nil && len(conditionsJSON) > 0 {
 		cs.Conditions = f.condEval.CompileConditions(flagID, conditionsJSON)
-		cs.DimMeta = ParseDimMeta(dimMetaJSON)
 	}
 
 	// Extract launch IDs from conditions and batch-fetch active launches.

@@ -19,10 +19,10 @@ For development, `pbflags-admin --standalone` runs all three roles in one proces
 │  Your App   │────▶│  pbflags-evaluator │────▶│ PostgreSQL │
 │ (Go/Java)   │     │  (flag resolution) │     │  (readonly) │
 └─────────────┘     └────────────────────┘     └────────────┘
-  Generated            Three-tier cache:       ┌────────────┐
+  Generated            Two-tier cache:         ┌────────────┐
   type-safe            - Kill set (30s)     ┌──▶│ PostgreSQL │
   client               - Flag state (10m)  │   │   (R/W)    │
-                       - Conditions (LRU)  │   └────────────┘
+                                           │   └────────────┘
                                            │
 ┌─────────────┐     ┌────────────────────┐─┘
 │  Operator   │────▶│  pbflags-admin     │
@@ -142,19 +142,20 @@ checked-in config files. The override directory can be changed via
 
 ### Cache tuning
 
-The evaluator uses a three-tier cache with configurable TTLs:
+The evaluator uses a two-tier cache with configurable TTLs:
 
 | Flag | Default | Description |
 |---|---|---|
 | `--cache-kill-ttl` | 30s | Kill-set poll interval |
 | `--cache-flag-ttl` | 10m | Flag state (conditions + killed_at) hot-cache TTL |
-| `--cache-condition-ttl` | 10m | Condition evaluation cache TTL (dimension-keyed LRU) |
 
-The three tiers are:
+The two tiers are:
 
 1. **Kill-set cache** — polled on a short interval (`--cache-kill-ttl`, default 30s) so emergency shutoffs propagate quickly.
 2. **Flag state cache** — caches conditions and `killed_at` per flag with a longer TTL (`--cache-flag-ttl`, default 10m).
-3. **Condition evaluation cache** — dimension-keyed LRU that caches the result of CEL condition evaluation for a given flag + evaluation context combination (`--cache-condition-ttl`, default 10m).
+
+Conditions are evaluated on every request, which takes a microsecond or two.
+Their results aren't cached.
 
 #### Standard mode (default)
 
@@ -171,7 +172,7 @@ to ensure killed flags take effect quickly.
 
 #### Write-through mode (`--cache-flag-ttl=0`)
 
-Setting `--cache-flag-ttl=0` (and/or `--cache-condition-ttl=0`) disables
+Setting `--cache-flag-ttl=0` disables
 the hot cache entirely. Every evaluation fetches from the database,
 giving instant flag propagation. A stale fallback map is still populated
 on each fetch as a safety net if the database becomes unavailable.
@@ -246,7 +247,6 @@ Environment variables override CLI flags:
 | `PBFLAGS_ENV_COLOR` | admin | `--env-color` | Accent color for admin UI environment banner |
 | `PBFLAGS_CACHE_KILL_TTL` | admin, evaluator | `--cache-kill-ttl` | Kill set poll interval (default `30s`) |
 | `PBFLAGS_CACHE_FLAG_TTL` | admin, evaluator | `--cache-flag-ttl` | Flag state cache TTL (default `10m`, `0` for write-through) |
-| `PBFLAGS_CACHE_CONDITION_TTL` | admin, evaluator | `--cache-condition-ttl` | Condition evaluation cache TTL (default `10m`, `0` for write-through) |
 | `PBFLAGS_LOG_LEVEL` | admin, evaluator | `--log-level` | Log level: `debug`, `info`, `warn`, `error` (default `info`). Set to `debug` to enable per-evaluation decision logging |
 | `PBFLAGS_AUTH_STRATEGY` | admin | — | Authentication strategy: `none`, `shared-secret`, `trusted-header` (default `none`) |
 | `PBFLAGS_AUTH_TOKEN` | admin | — | Bearer token for `shared-secret` strategy |
