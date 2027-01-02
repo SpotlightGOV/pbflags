@@ -19,9 +19,9 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
       - uses: gradle/actions/setup-gradle@v6
-      - run: gradle publishToSonatype closeAndReleaseSonatypeStagingRepository
+      - run: ./gradlew publishToSonatype closeAndReleaseSonatypeStagingRepository
         env:
           RELEASE_VERSION: ${{ github.event.workflow_run.head_branch }}
           OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
