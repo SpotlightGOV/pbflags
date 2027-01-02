@@ -24,6 +24,12 @@ java {
     withJavadocJar()
 }
 
+// Built with JDK 25, usable on Java 21. Unlike sourceCompatibility, --release
+// also rejects JDK APIs newer than 21.
+tasks.withType<JavaCompile>().configureEach {
+    options.release = 21
+}
+
 repositories {
     mavenCentral()
 }
@@ -46,8 +52,21 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-tasks.test {
+tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+}
+
+// `test` runs on the JDK that runs Gradle. CI adds this so that the oldest
+// supported Java stays tested. It isn't part of `check`, because it needs a
+// second JDK.
+tasks.register<Test>("testJava21") {
+    description = "Runs the tests on Java 21, the oldest supported version."
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
 }
 
 spotless {

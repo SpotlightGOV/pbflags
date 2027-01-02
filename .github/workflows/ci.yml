@@ -77,9 +77,12 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          # The last one is the default and runs Gradle; testJava21 uses the other.
+          java-version: |
+            21
+            25
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew build
+      - run: ./gradlew build testJava21
         env:
           RELEASE_VERSION: v0.0.0 # the checkout has no tags to read it from
 

@@ -20,6 +20,12 @@ java {
     withJavadocJar()
 }
 
+// Built with JDK 25, usable on Java 21. Unlike sourceCompatibility, --release
+// also rejects JDK APIs newer than 21.
+tasks.withType<JavaCompile>().configureEach {
+    options.release = 21
+}
+
 repositories {
     mavenCentral()
 }

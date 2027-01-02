@@ -1,5 +1,11 @@
 # Java Client
 
+Requires Java 21 or newer. CI tests it on Java 21 and 25.
+
+On Java 24 and later, the JVM prints a warning that gRPC's bundled Netty calls
+`System.loadLibrary`. It is harmless; start the JVM with
+`--enable-native-access=ALL-UNNAMED` to silence it.
+
 ## Codegen setup
 
 ### Buf configuration
